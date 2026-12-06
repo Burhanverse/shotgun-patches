@@ -1,3 +1,22 @@
+## [4.1.0-dev.2](https://github.com/Burhanverse/shotgun-patches/compare/v4.1.0-dev.1...v4.1.0-dev.2) (2026-12-06)
+
+> [!WARNING]
+> **Alpha Test Build**: This is an experimental alpha pre-release (`4.1.0-dev.2`) for testing Web Clipboard File Transfer security, integrity, and reliability improvements. It may contain bugs or breaking changes.
+>
+> **Alpha 測試版本警告**: 此版本為實驗性測試預覽版（v4.1.0-dev.2），用於測試網頁剪貼簿檔案傳輸的安全性、資料完整性與穩定性改善。可能包含不穩定因素或潛在問題，歡迎測試並回報回饋！
+
+### 🐛 Bug Fixes & Improvements
+
+* **File Transfer Security:** tightened request header limits, per-client stream/upload tracking and abort handling, and incoming offer slot verification across `ClipboardSyncWebPortal`, `IncomingOfferRegistry`, `FileUploadHandler`, and `FileStreamHandler`.
+* **Data Integrity & Leak Prevention:** added atomic `.part`-to-final unique file naming in `DirectFileUploadSink`, safe RFC 3986 filename decoding and UTF-8 truncation, explicit HTTP 507 storage-full handling, proper executor/lock shutdowns, and notification tag cleanup across the file-transfer pipeline.
+* **Reliability, Performance & Limits:** added HTTP keep-alive support for non-streaming portal routes, configurable max file size limits (`WebClipboardPreferences`), `DELETE /files/batch/<id>` handling, and MIME-verified clipboard image detection in `ClipboardSyncService` and `GboardWebClipboardCaptureBootstrap`.
+
+### 🐛 錯誤修復與改善
+
+* **檔案傳輸安全性強化:** 加強 HTTP 標頭數量與大小限制、依用戶端追蹤並中止傳輸與上傳，並在 `ClipboardSyncWebPortal`、`IncomingOfferRegistry`、`FileUploadHandler` 與 `FileStreamHandler` 中加入傳入檔案槽位驗證。
+* **資料完整性與資源洩漏修復:** 於 `DirectFileUploadSink` 加入 `.part` 暫存檔轉正式檔的原子化防衝突命名、安全的 RFC 3986 檔名解碼與 UTF-8 截斷、明確的 HTTP 507 儲存空間不足回應、執行緒與鎖定控制器正常釋放，以及通知標籤清理。
+* **穩定性、效能與上限控制:** 為非串流網頁入口路由加入 HTTP Keep-Alive 支援、新增可設定的檔案大小上限（`WebClipboardPreferences`）、支援 `DELETE /files/batch/<id>` 批次刪除，並於 `ClipboardSyncService` 與 `GboardWebClipboardCaptureBootstrap` 加入 MIME 類型驗證以精準偵測剪貼簿圖片。
+
 ## [4.1.0-dev.1](https://github.com/Burhanverse/shotgun-patches/compare/v4.0.0-dev.12...v4.1.0-dev.1) (2026-11-12)
 
 > [!WARNING]
