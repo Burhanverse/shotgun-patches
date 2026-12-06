@@ -67,6 +67,21 @@ public final class GboardSpacebarLogoSettingsTest {
                 GboardSpacebarLogoSettings.readCustomColorHex(preferences));
     }
 
+    @Test
+    public void monetColorSelectionRoundTrips() {
+        Assert.assertEquals("MONET", GboardSpacebarLogoSettings.normalizeColorValue("monet"));
+        Assert.assertTrue(GboardSpacebarLogoSettings.isMonetColor("MONET"));
+
+        MemoryPreferences preferences = new MemoryPreferences();
+        GboardSpacebarLogoSettings.ensureDefaults(preferences);
+        Assert.assertTrue(GboardSpacebarLogoSettings.writeColorHex(
+                preferences, GboardSpacebarLogoSettings.COLOR_VALUE_MONET));
+        Assert.assertEquals(GboardSpacebarLogoSettings.COLOR_VALUE_MONET,
+                GboardSpacebarLogoSettings.readColorHex(preferences));
+        Assert.assertEquals(GboardSpacebarLogoSettings.COLOR_VALUE_MONET,
+                GboardSpacebarLogoSettings.readColorSelection(preferences));
+    }
+
     private static final class MemoryPreferences implements SharedPreferences {
         final Map<String, Object> values = new HashMap<>();
 
