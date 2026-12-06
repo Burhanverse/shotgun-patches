@@ -44,12 +44,22 @@ public final class FileStreamHandler {
     public static final class ActiveFileStream {
         private final Socket socket;
         private final FileOffer offer;
+        private final String clientId;
         private final AtomicLong lastWriteTimeMs;
 
         public ActiveFileStream(Socket socket, FileOffer offer, long nowMs) {
+            this(socket, offer, nowMs, "");
+        }
+
+        public ActiveFileStream(Socket socket, FileOffer offer, long nowMs, String clientId) {
             this.socket = socket;
             this.offer = offer;
+            this.clientId = clientId == null ? "" : clientId;
             this.lastWriteTimeMs = new AtomicLong(nowMs);
+        }
+
+        public String getClientId() {
+            return clientId;
         }
 
         public void touch(long nowMs) {
@@ -78,6 +88,16 @@ public final class FileStreamHandler {
             String rangeHeader,
             FileOfferRegistry registry,
             BooleanSupplier isStopped) throws Exception {
+        handleFileDownload(socket, token, rangeHeader, registry, isStopped, "");
+    }
+
+    public void handleFileDownload(
+            Socket socket,
+            String token,
+            String rangeHeader,
+            FileOfferRegistry registry,
+            BooleanSupplier isStopped,
+            String clientId) throws Exception {
         if (token == null || token.isBlank()) {
             writeJson(socket, 404, "Not Found", "{\"ok\":false,\"error\":\"not_found\"}");
             return;
@@ -124,7 +144,7 @@ public final class FileStreamHandler {
         if (lockController != null) {
             lockController.acquire();
         }
-        ActiveFileStream activeStream = new ActiveFileStream(socket, offer, System.currentTimeMillis());
+        ActiveFileStream activeStream = new ActiveFileStream(socket, offer, System.currentTimeMillis(), clientId);
         activeStreams.add(activeStream);
         try {
             streamFileResponse(socket, offer, range, activeStream, registry, isStopped);
@@ -248,6 +268,17 @@ public final class FileStreamHandler {
         }
         for (ActiveFileStream stream : activeStreams) {
             if (batchId.equals(stream.getOffer().getBatchId())) {
+                stream.abort();
+            }
+        }
+    }
+
+    public void abortClientStreams(String clientId) {
+        if (clientId == null || clientId.isBlank()) {
+            return;
+        }
+        for (ActiveFileStream stream : activeStreams) {
+            if (clientId.equals(stream.getClientId())) {
                 stream.abort();
             }
         }

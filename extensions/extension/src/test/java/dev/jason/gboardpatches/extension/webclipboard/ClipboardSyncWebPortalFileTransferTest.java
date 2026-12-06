@@ -348,6 +348,7 @@ public final class ClipboardSyncWebPortalFileTransferTest {
                 (name, mime) -> new TempFileUploadSink(tempFile),
                 () -> 30);
         portal.setFileUploadHandler(handler);
+        portal.setAskReceiveFilesSupplier(() -> false);
 
         portal.start();
         try {
@@ -699,8 +700,10 @@ public final class ClipboardSyncWebPortalFileTransferTest {
                             + "Content-Length: " + respondBody.length() + "\r\n"
                             + "Connection: close\r\n\r\n"
                             + respondBody);
-            Assert.assertEquals(200, respondResp.statusCode);
-            Assert.assertTrue(respondResp.bodyString().contains("\"state\":\"accepted\""));
+            Assert.assertEquals(403, respondResp.statusCode);
+            Assert.assertTrue(respondResp.bodyString().contains("local_approval_required"));
+
+            portal.getIncomingOfferRegistry().accept("batch-lifecycle-1");
 
             HttpResponse acceptedStatusResp = sendRequest(port,
                     "GET /files/offer/batch-lifecycle-1 HTTP/1.1\r\n"
@@ -1002,6 +1005,279 @@ public final class ClipboardSyncWebPortalFileTransferTest {
         } finally {
             portal.stop();
             tempFile.delete();
+        }
+    }
+
+    @Test
+    public void remoteRespondCannotAcceptIncomingUploadOffer() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        File tempFile = File.createTempFile("webclip-ftc1-test", ".bin");
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                new ActiveUploadRegistry(),
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> Long.MAX_VALUE,
+                (name, mime) -> new TempFileUploadSink(tempFile),
+                () -> 30);
+        portal.setFileUploadHandler(handler);
+        portal.setNotificationsEnabledSupplier(() -> true);
+        portal.start();
+        try {
+            int port = portal.getPort();
+            String offerBody = "{\"batchId\":\"batch-ftc1\",\"files\":[{\"name\":\"test.txt\",\"size\":5}],\"totalSize\":5}";
+            HttpResponse offerResp = sendRequest(port,
+                    "POST /files/offer HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + offerBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + offerBody);
+            Assert.assertEquals(200, offerResp.statusCode);
+
+            String respondBody = "{\"accept\":true}";
+            HttpResponse respondResp = sendRequest(port,
+                    "POST /files/offer/batch-ftc1/respond HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + respondBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + respondBody);
+            Assert.assertEquals(403, respondResp.statusCode);
+
+            HttpResponse uploadResp = sendRequest(port,
+                    "POST /files/upload HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "X-Upload-Id: up-ftc1\r\n"
+                            + "X-File-Name: test.txt\r\n"
+                            + "X-File-Size: 5\r\n"
+                            + "X-File-Offset: 0\r\n"
+                            + "X-Batch-Id: batch-ftc1\r\n"
+                            + "Content-Length: 5\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + "hello");
+            Assert.assertEquals(403, uploadResp.statusCode);
+        } finally {
+            portal.stop();
+            tempFile.delete();
+        }
+    }
+
+    @Test
+    public void uploadWithoutBatchIdRejectedWhenAskReceiveFilesOn() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        File tempFile = File.createTempFile("webclip-ftc2-test", ".bin");
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                new ActiveUploadRegistry(),
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> Long.MAX_VALUE,
+                (name, mime) -> new TempFileUploadSink(tempFile),
+                () -> 30);
+        portal.setFileUploadHandler(handler);
+        portal.setAskReceiveFilesSupplier(() -> true);
+        portal.setNotificationsEnabledSupplier(() -> true);
+        portal.start();
+        try {
+            int port = portal.getPort();
+            HttpResponse noBatchResp = sendRequest(port,
+                    "POST /files/upload HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "X-Upload-Id: up-ftc2-nobatch\r\n"
+                            + "X-File-Name: evil.txt\r\n"
+                            + "X-File-Size: 5\r\n"
+                            + "X-File-Offset: 0\r\n"
+                            + "Content-Length: 5\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + "hello");
+            Assert.assertEquals(403, noBatchResp.statusCode);
+
+            String offerBody = "{\"batchId\":\"batch-ftc2\",\"files\":[{\"name\":\"allowed.txt\",\"size\":5}],\"totalSize\":5}";
+            HttpResponse offerResp = sendRequest(port,
+                    "POST /files/offer HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + offerBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + offerBody);
+            Assert.assertEquals(200, offerResp.statusCode);
+            portal.getIncomingOfferRegistry().accept("batch-ftc2");
+
+            HttpResponse mismatchResp = sendRequest(port,
+                    "POST /files/upload HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "X-Upload-Id: up-ftc2-mismatch\r\n"
+                            + "X-File-Name: different.txt\r\n"
+                            + "X-File-Size: 5\r\n"
+                            + "X-File-Offset: 0\r\n"
+                            + "X-Batch-Id: batch-ftc2\r\n"
+                            + "Content-Length: 5\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + "hello");
+            Assert.assertEquals(403, mismatchResp.statusCode);
+        } finally {
+            portal.stop();
+            tempFile.delete();
+        }
+    }
+
+    @Test
+    public void statusEndpointRateLimitsPairingOracle() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.start();
+        try {
+            int port = portal.getPort();
+            for (int i = 0; i < 3; i++) {
+                sendRequest(port,
+                        "GET /status?code=9999 HTTP/1.1\r\n"
+                                + "Host: 127.0.0.1\r\n"
+                                + "Connection: close\r\n\r\n");
+            }
+            HttpResponse limited = sendRequest(port,
+                    "GET /status?code=1234 HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "Connection: close\r\n\r\n");
+            Assert.assertEquals(429, limited.statusCode);
+            Assert.assertFalse(limited.header("Retry-After").isEmpty());
+        } finally {
+            portal.stop();
+        }
+    }
+
+    @Test
+    public void revokedClientCannotAccessFilesRoutes() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.start();
+        try {
+            int port = portal.getPort();
+            Socket sseSocket = new Socket("127.0.0.1", port);
+            BufferedWriter sseWriter = new BufferedWriter(new OutputStreamWriter(
+                    sseSocket.getOutputStream(), StandardCharsets.UTF_8));
+            sseWriter.write("GET /events?clientId=linux-kicked&code=1234 HTTP/1.1\r\n"
+                    + "Host: 127.0.0.1\r\n"
+                    + "Connection: keep-alive\r\n\r\n");
+            sseWriter.flush();
+
+            long deadline = System.currentTimeMillis() + 3000L;
+            while (portal.getConnectedClients().isEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10L);
+            }
+            Assert.assertTrue(portal.kickClient("linux-kicked"));
+
+            HttpResponse uploadStatusResp = sendRequest(port,
+                    "GET /files/upload/x?clientId=linux-kicked&code=1234 HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "Connection: close\r\n\r\n");
+            Assert.assertEquals(401, uploadStatusResp.statusCode);
+
+            String offerBody = "{\"batchId\":\"b-kicked\",\"files\":[],\"totalSize\":0}";
+            HttpResponse offerResp = sendRequest(port,
+                    "POST /files/offer?clientId=linux-kicked&code=1234 HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + offerBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + offerBody);
+            Assert.assertEquals(401, offerResp.statusCode);
+
+            HttpResponse dlResp = sendRequest(port,
+                    "GET /files/tok?clientId=linux-kicked&code=1234 HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "Connection: close\r\n\r\n");
+            Assert.assertEquals(401, dlResp.statusCode);
+
+            HttpResponse uploadResp = sendRequest(port,
+                    "POST /files/upload HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "X-Client-Id: linux-kicked\r\n"
+                            + "Content-Length: 0\r\n"
+                            + "Connection: close\r\n\r\n");
+            Assert.assertEquals(401, uploadResp.statusCode);
+
+            sseSocket.close();
+        } finally {
+            portal.stop();
+        }
+    }
+
+    @Test
+    public void remoteRespondStillWorksForOutgoingFileOfferBatch() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.start();
+        try {
+            portal.getFileOfferRegistry().registerBatch("out-batch-1", false);
+            Assert.assertFalse(portal.getFileOfferRegistry().isBatchAccepted("out-batch-1"));
+
+            String respondBody = "{\"accept\":true}";
+            HttpResponse resp = sendRequest(portal.getPort(),
+                    "POST /files/offer/out-batch-1/respond HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + respondBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + respondBody);
+            Assert.assertEquals(200, resp.statusCode);
+            Assert.assertTrue(portal.getFileOfferRegistry().isBatchAccepted("out-batch-1"));
+        } finally {
+            portal.stop();
+        }
+    }
+
+    @Test
+    public void excessiveHeadersReturn431() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.start();
+        try {
+            StringBuilder req = new StringBuilder("GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\n");
+            for (int i = 0; i < 70; i++) {
+                req.append("X-Extra-").append(i).append(": val\r\n");
+            }
+            req.append("Connection: close\r\n\r\n");
+            HttpResponse resp = sendRequest(portal.getPort(), req.toString());
+            Assert.assertEquals(431, resp.statusCode);
+        } finally {
+            portal.stop();
         }
     }
 }

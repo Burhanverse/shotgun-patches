@@ -66,6 +66,7 @@ public final class FileUploadHandler {
     private final Semaphore uploadSemaphore = new Semaphore(2);
     private final ScheduledExecutorService scheduledExecutor;
     private volatile BooleanSupplier acceptFilesSupplier;
+    private volatile BooleanSupplier askReceiveFilesSupplier = () -> true;
     private volatile FreeSpaceProvider freeSpaceProvider;
     private final UploadSinkFactory sinkFactory;
     private final IntSupplier sdkVersionSupplier;
@@ -126,6 +127,10 @@ public final class FileUploadHandler {
 
     public boolean isAcceptFilesAllowed() {
         return acceptFilesSupplier.getAsBoolean();
+    }
+
+    public void setAskReceiveFilesSupplier(BooleanSupplier askReceiveFilesSupplier) {
+        this.askReceiveFilesSupplier = askReceiveFilesSupplier != null ? askReceiveFilesSupplier : () -> true;
     }
 
     public void setNotificationManager(FileTransferNotificationManager notificationManager) {
@@ -234,6 +239,15 @@ public final class FileUploadHandler {
             InputStream input,
             Map<String, String> headers,
             ResponseWriter writer) throws Exception {
+        handleUpload(socket, input, headers, writer, "");
+    }
+
+    public void handleUpload(
+            Socket socket,
+            InputStream input,
+            Map<String, String> headers,
+            ResponseWriter writer,
+            String clientId) throws Exception {
         if (sdkVersionSupplier.getAsInt() < 29) {
             writer.write(socket, 403, "Forbidden", "application/json; charset=utf-8",
                     "{\"ok\":false,\"error\":\"unsupported_android_version\"}", null);
@@ -323,6 +337,8 @@ public final class FileUploadHandler {
         String batchId = header(headers, "x-batch-id");
         int batchIndex = parsePositiveInt(header(headers, "x-batch-index"), 1);
         int batchTotal = parsePositiveInt(header(headers, "x-batch-total"), 1);
+        String rawFileName = header(headers, "x-file-name");
+        String sanitizedName = sanitizeFileName(rawFileName);
 
         if (activeUploadRegistry.isBatchCancelled(batchId)) {
             writer.write(socket, 410, "Gone", "application/json; charset=utf-8",
@@ -330,10 +346,27 @@ public final class FileUploadHandler {
             return;
         }
 
-        if (incomingOfferRegistry != null && batchId != null && !batchId.isBlank() && !incomingOfferRegistry.isAccepted(batchId)) {
-            writer.write(socket, 403, "Forbidden", "application/json; charset=utf-8",
-                    "{\"ok\":false,\"error\":\"batch_not_accepted\"}", null);
-            return;
+        if (incomingOfferRegistry != null) {
+            boolean askRequired = askReceiveFilesSupplier.getAsBoolean();
+            if (askRequired) {
+                if (batchId == null || batchId.isBlank() || !incomingOfferRegistry.isAccepted(batchId)) {
+                    writer.write(socket, 403, "Forbidden", "application/json; charset=utf-8",
+                            "{\"ok\":false,\"error\":\"batch_not_accepted\"}", null);
+                    return;
+                }
+                if (!incomingOfferRegistry.verifyAndClaimFile(batchId, uploadId, sanitizedName, fileSize)) {
+                    writer.write(socket, 403, "Forbidden", "application/json; charset=utf-8",
+                            "{\"ok\":false,\"error\":\"manifest_mismatch\"}", null);
+                    return;
+                }
+            } else if (batchId != null && !batchId.isBlank()) {
+                IncomingOfferRegistry.IncomingOffer offer = incomingOfferRegistry.get(batchId);
+                if (offer != null && !incomingOfferRegistry.isAccepted(batchId)) {
+                    writer.write(socket, 403, "Forbidden", "application/json; charset=utf-8",
+                            "{\"ok\":false,\"error\":\"batch_not_accepted\"}", null);
+                    return;
+                }
+            }
         }
 
         ActiveUploadRegistry.UploadSession session = activeUploadRegistry.get(uploadId);
@@ -409,8 +442,6 @@ public final class FileUploadHandler {
             }
 
             if (session == null) {
-                String rawFileName = header(headers, "x-file-name");
-                String sanitizedName = sanitizeFileName(rawFileName);
                 String mimeType = resolveMimeType(sanitizedName);
                 UploadSink sink;
                 try {
@@ -429,7 +460,7 @@ public final class FileUploadHandler {
                     return;
                 }
                 session = new ActiveUploadRegistry.UploadSession(
-                        uploadId, sanitizedName, fileSize, sink, fileOffset, System.currentTimeMillis(), batchId);
+                        uploadId, sanitizedName, fileSize, sink, fileOffset, System.currentTimeMillis(), batchId, clientId);
                 try {
                     session.tryAcquireWriter(3000, TimeUnit.MILLISECONDS);
                     sessionWriterLocked = true;

@@ -31,6 +31,7 @@ public final class ActiveUploadRegistry {
         private final long totalSize;
         private final UploadSink sink;
         private final String batchId;
+        private final String clientId;
         private final ReentrantLock writerLock = new ReentrantLock();
         private volatile Socket activeSocket;
         private volatile long currentOffset;
@@ -38,11 +39,16 @@ public final class ActiveUploadRegistry {
 
         public UploadSession(String uploadId, String fileName, long totalSize, UploadSink sink,
                 long initialOffset, long nowMs) {
-            this(uploadId, fileName, totalSize, sink, initialOffset, nowMs, null);
+            this(uploadId, fileName, totalSize, sink, initialOffset, nowMs, null, null);
         }
 
         public UploadSession(String uploadId, String fileName, long totalSize, UploadSink sink,
                 long initialOffset, long nowMs, String batchId) {
+            this(uploadId, fileName, totalSize, sink, initialOffset, nowMs, batchId, null);
+        }
+
+        public UploadSession(String uploadId, String fileName, long totalSize, UploadSink sink,
+                long initialOffset, long nowMs, String batchId, String clientId) {
             this.uploadId = uploadId;
             this.fileName = fileName;
             this.totalSize = totalSize;
@@ -50,6 +56,7 @@ public final class ActiveUploadRegistry {
             this.currentOffset = initialOffset;
             this.lastActivityMs = nowMs;
             this.batchId = batchId;
+            this.clientId = clientId == null ? "" : clientId;
         }
 
         public String getUploadId() {
@@ -62,6 +69,10 @@ public final class ActiveUploadRegistry {
 
         public String getBatchId() {
             return batchId;
+        }
+
+        public String getClientId() {
+            return clientId;
         }
 
         public long getTotalSize() {
@@ -192,6 +203,25 @@ public final class ActiveUploadRegistry {
             Map.Entry<String, UploadSession> entry = iterator.next();
             UploadSession session = entry.getValue();
             if (batchId.equals(session.getBatchId())) {
+                iterator.remove();
+                session.abortActiveConnection();
+                session.getSink().abort();
+                aborted.add(session);
+            }
+        }
+        return aborted;
+    }
+
+    public synchronized List<UploadSession> abortClientUploads(String clientId) {
+        if (clientId == null || clientId.isBlank()) {
+            return Collections.emptyList();
+        }
+        List<UploadSession> aborted = new ArrayList<>();
+        Iterator<Map.Entry<String, UploadSession>> iterator = sessions.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, UploadSession> entry = iterator.next();
+            UploadSession session = entry.getValue();
+            if (clientId.equals(session.getClientId())) {
                 iterator.remove();
                 session.abortActiveConnection();
                 session.getSink().abort();

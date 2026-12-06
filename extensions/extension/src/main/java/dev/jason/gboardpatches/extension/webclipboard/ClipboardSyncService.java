@@ -801,11 +801,7 @@ public final class ClipboardSyncService extends Service {
         if (pairingCode == null || pairingCode.isBlank()) {
             return "blank";
         }
-        String trimmed = pairingCode.trim();
-        if (trimmed.length() <= 2) {
-            return "len=" + trimmed.length();
-        }
-        return "len=" + trimmed.length() + ", suffix=" + trimmed.substring(trimmed.length() - 2);
+        return "redacted";
     }
 
     private String summarizeLoopbackToken(String loopbackIngressToken) {

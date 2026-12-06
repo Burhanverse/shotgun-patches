@@ -2,10 +2,13 @@ package dev.jason.gboardpatches.extension.filetransfer;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class IncomingOfferRegistry {
@@ -36,6 +39,12 @@ public final class IncomingOfferRegistry {
         public final long totalSize;
         public final long createdAtMs;
         private volatile OfferState state;
+        private final Map<String, Integer> claimedSlots = new HashMap<>();
+        private final Set<Integer> usedSlots = new HashSet<>();
+        private final Map<String, Long> claimedLegacySizes = new HashMap<>();
+        private final Map<String, String> claimedNames = new HashMap<>();
+        private final Map<String, Long> claimedSizes = new HashMap<>();
+        private long claimedLegacyBytes = 0L;
 
         public IncomingOffer(String batchId, List<FileInfo> files, long totalSize, long createdAtMs, OfferState initialState) {
             this.batchId = batchId != null ? batchId : "";
@@ -54,6 +63,42 @@ public final class IncomingOfferRegistry {
 
         public void setState(OfferState newState) {
             this.state = newState;
+        }
+
+        public synchronized boolean verifyAndClaim(String uploadId, String sanitizedName, long fileSize) {
+            if (uploadId == null || uploadId.isBlank() || sanitizedName == null || fileSize < 0L) {
+                return false;
+            }
+            String existingName = claimedNames.get(uploadId);
+            Long existingSize = claimedSizes.get(uploadId);
+            if (existingName != null && existingSize != null) {
+                return existingName.equals(sanitizedName) && existingSize == fileSize;
+            }
+            if (!files.isEmpty()) {
+                for (int i = 0; i < files.size(); i++) {
+                    if (usedSlots.contains(i)) {
+                        continue;
+                    }
+                    FileInfo slot = files.get(i);
+                    String slotSanitized = FileUploadHandler.sanitizeFileName(slot.name);
+                    if (slotSanitized.equals(sanitizedName) && slot.size == fileSize) {
+                        usedSlots.add(i);
+                        claimedSlots.put(uploadId, i);
+                        claimedNames.put(uploadId, sanitizedName);
+                        claimedSizes.put(uploadId, fileSize);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (totalSize > 0L && (claimedLegacyBytes + fileSize < 0L || claimedLegacyBytes + fileSize > totalSize)) {
+                return false;
+            }
+            claimedLegacyBytes += fileSize;
+            claimedLegacySizes.put(uploadId, fileSize);
+            claimedNames.put(uploadId, sanitizedName);
+            claimedSizes.put(uploadId, fileSize);
+            return true;
         }
     }
 
@@ -105,6 +150,14 @@ public final class IncomingOfferRegistry {
     public boolean isAccepted(String batchId) {
         OfferState state = getState(batchId);
         return state == OfferState.ACCEPTED;
+    }
+
+    public boolean verifyAndClaimFile(String batchId, String uploadId, String sanitizedName, long fileSize) {
+        IncomingOffer offer = get(batchId);
+        if (offer == null || offer.getState(System.currentTimeMillis()) != OfferState.ACCEPTED) {
+            return false;
+        }
+        return offer.verifyAndClaim(uploadId, sanitizedName, fileSize);
     }
 
     public boolean accept(String batchId) {
