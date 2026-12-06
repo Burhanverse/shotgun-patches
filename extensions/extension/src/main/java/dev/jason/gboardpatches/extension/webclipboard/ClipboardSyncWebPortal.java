@@ -10,6 +10,7 @@ import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,6 +20,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -41,6 +43,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 import dev.jason.gboardpatches.extension.filetransfer.FileOffer;
 import dev.jason.gboardpatches.extension.filetransfer.FileOfferRegistry;
@@ -84,6 +87,8 @@ public final class ClipboardSyncWebPortal {
     private ExecutorService requestExecutor = createRequestExecutor();
     private volatile Context context;
     private volatile BooleanSupplier askReceiveFilesSupplier = () -> true;
+    private volatile LongSupplier maxFileSizeBytesSupplier = () -> 10L * 1024L * 1024L * 1024L;
+    private final ThreadLocal<Boolean> currentKeepAlive = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private volatile BooleanSupplier notificationsEnabledSupplier;
 
     private ServerSocket serverSocket;
@@ -309,6 +314,7 @@ public final class ClipboardSyncWebPortal {
             this.fileUploadHandler = handler;
             this.fileUploadHandler.setIncomingOfferRegistry(incomingOfferRegistry);
             this.fileUploadHandler.setAskReceiveFilesSupplier(() -> askReceiveFilesSupplier.getAsBoolean());
+            this.fileUploadHandler.setMaxFileSizeBytesSupplier(() -> maxFileSizeBytesSupplier.getAsLong());
             if (context != null) {
                 this.fileUploadHandler.setContext(context);
             }
@@ -330,6 +336,15 @@ public final class ClipboardSyncWebPortal {
         this.askReceiveFilesSupplier = supplier != null ? supplier : () -> true;
         if (this.fileUploadHandler != null) {
             this.fileUploadHandler.setAskReceiveFilesSupplier(() -> this.askReceiveFilesSupplier.getAsBoolean());
+        }
+    }
+
+    public void setMaxFileSizeBytesSupplier(LongSupplier supplier) {
+        this.maxFileSizeBytesSupplier = supplier != null
+                ? supplier
+                : () -> 10L * 1024L * 1024L * 1024L;
+        if (this.fileUploadHandler != null) {
+            this.fileUploadHandler.setMaxFileSizeBytesSupplier(() -> this.maxFileSizeBytesSupplier.getAsLong());
         }
     }
 
@@ -867,182 +882,265 @@ public final class ClipboardSyncWebPortal {
     }
 
     private void handleClient(Socket socket) {
+        boolean shouldCloseSocket = true;
         try {
-            socket.setSoTimeout(10_000);
-            InputStream input = socket.getInputStream();
-            String requestLine = readHttpLine(input);
-            if (requestLine == null || requestLine.isBlank()) {
-                closeQuietly(socket);
-                return;
-            }
-            Request request = readRequestHeaders(requestLine, input);
-            if (request.headersTooLarge) {
-                writeResponse(socket, 431, "Request Header Fields Too Large",
-                        "application/json; charset=utf-8",
-                        "{\"ok\":false,\"error\":\"headers_too_large\"}");
-                return;
-            }
-            if (requiresActiveClientSession(request)
-                    && isRevokedClientId(requestClientId(request))) {
-                writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
-                        "{\"ok\":false,\"error\":\"client_revoked\"}");
-                return;
-            }
-            if ("GET".equals(request.method) && "/".equals(request.path)) {
-                writeAssetResponse(socket, "index.html", "text/html; charset=utf-8",
-                        INDEX_HTML.getBytes(StandardCharsets.UTF_8));
-                return;
-            }
-            if ("GET".equals(request.method) && request.path.startsWith("/assets/")) {
-                writeAssetResponse(socket, request.path.substring(1),
-                        contentTypeForPath(request.path), null);
-                return;
-            }
-            if ("GET".equals(request.method) && isRootAssetRequest(request.path)) {
-                writeAssetResponse(socket, request.path.substring(1),
-                        contentTypeForPath(request.path), null);
-                return;
-            }
-            if ("GET".equals(request.method) && "/status".equals(request.path)) {
-                boolean statusAuthorized = !securityConfig.pairingRequired;
-                if (securityConfig.pairingRequired) {
-                    String suppliedCode = extractSuppliedPairingCode(request);
-                    if (!suppliedCode.isBlank()) {
-                        InetAddress remoteAddress = socket != null ? socket.getInetAddress() : null;
-                        long retryAfter = pairingRateLimiter.getRetryAfterSeconds(remoteAddress);
-                        if (retryAfter > 0) {
-                            writeResponse(socket, 429, "Too Many Requests",
-                                    "application/json; charset=utf-8",
-                                    "{\"ok\":false,\"error\":\"rate_limited\"}",
-                                    Collections.singletonMap("Retry-After", String.valueOf(retryAfter)));
-                            return;
-                        }
-                        if (isAuthorized(request)) {
-                            pairingRateLimiter.recordSuccess(remoteAddress);
-                            statusAuthorized = true;
-                        } else {
-                            pairingRateLimiter.recordFailure(remoteAddress);
-                            statusAuthorized = false;
-                        }
-                    }
+            InputStream input = new BufferedInputStream(socket.getInputStream(), 16 * 1024);
+            for (int reqCount = 0; reqCount < 100 && !stopped; reqCount++) {
+                socket.setSoTimeout(reqCount == 0 ? 10_000 : 15_000);
+                String requestLine;
+                try {
+                    requestLine = readHttpLine(input);
+                } catch (SocketTimeoutException timeout) {
+                    break;
                 }
-                writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
-                        buildStatusJson(request, socket, statusAuthorized));
-                return;
-            }
-            if (requiresPairing(request, socket)) {
-                InetAddress remoteAddress = socket != null ? socket.getInetAddress() : null;
-                long retryAfter = pairingRateLimiter.getRetryAfterSeconds(remoteAddress);
-                if (retryAfter > 0) {
-                    writeResponse(socket, 429, "Too Many Requests", "application/json; charset=utf-8",
-                            "{\"ok\":false,\"error\":\"rate_limited\"}",
-                            Collections.singletonMap("Retry-After", String.valueOf(retryAfter)));
-                    return;
+                if (requestLine == null || requestLine.isBlank()) {
+                    break;
                 }
-                String suppliedCode = extractSuppliedPairingCode(request);
-                if (suppliedCode.isBlank()) {
-                    writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
-                            "{\"ok\":false,\"error\":\"pairing_required\"}");
-                    return;
+                Request request = readRequestHeaders(requestLine, input);
+                if (request.headersTooLarge) {
+                    currentKeepAlive.set(Boolean.FALSE);
+                    writeResponse(socket, 431, "Request Header Fields Too Large",
+                            "application/json; charset=utf-8",
+                            "{\"ok\":false,\"error\":\"headers_too_large\"}");
+                    shouldCloseSocket = false;
+                    break;
                 }
-                if (!isAuthorized(request)) {
-                    pairingRateLimiter.recordFailure(remoteAddress);
-                    writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
-                            "{\"ok\":false,\"error\":\"pairing_required\"}");
-                    return;
+                boolean isStreamingRoute = ("GET".equals(request.method) && "/events".equals(request.path))
+                        || ("POST".equals(request.method) && "/files/upload".equals(request.path))
+                        || ("GET".equals(request.method) && request.path.startsWith("/files/")
+                                && !request.path.startsWith("/files/upload/")
+                                && !request.path.startsWith("/files/offer/"));
+                boolean keepAlive = !isStreamingRoute
+                        && "HTTP/1.1".equals(request.httpVersion)
+                        && !"close".equalsIgnoreCase(request.header("connection"));
+                currentKeepAlive.set(keepAlive);
+                boolean continueLoop = handleSingleRequest(socket, input, request);
+                if (isStreamingRoute) {
+                    shouldCloseSocket = false;
+                    break;
                 }
-                pairingRateLimiter.recordSuccess(remoteAddress);
-            }
-            if ("GET".equals(request.method) && request.path.startsWith("/files/upload/")) {
-                String uploadId = request.path.substring("/files/upload/".length());
-                fileUploadHandler.handleUploadStatus(socket, uploadId, this::writeResponse);
-                return;
-            }
-            if ("GET".equals(request.method) && request.path.startsWith("/files/offer/")) {
-                String batchId = request.path.substring("/files/offer/".length());
-                handleGetFileOfferStatus(socket, batchId);
-                return;
-            }
-            if ("POST".equals(request.method) && "/files/upload".equals(request.path)) {
-                synchronized (clientsLock) {
-                    ensureClientHeartbeatThreadLocked();
+                if (!continueLoop || !keepAlive) {
+                    shouldCloseSocket = false;
+                    break;
                 }
-                fileUploadHandler.handleUpload(socket, input, request.headers, this::writeResponse,
-                        requestClientId(request));
-                return;
             }
-            readRequestBody(request, input);
-            if (request.bodyTooLarge) {
-                writeResponse(socket, 413, "Payload Too Large",
-                        "application/json; charset=utf-8",
-                        "{\"ok\":false,\"error\":\"payload_too_large\"}");
-                return;
-            }
-            if ("GET".equals(request.method) && "/events".equals(request.path)) {
-                attachEventClient(socket, request.header("user-agent"), request.query("clientId"));
-                return;
-            }
-            if ("GET".equals(request.method) && "/state".equals(request.path)) {
-                writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
-                        buildLatestStateJson());
-                return;
-            }
-            if ("GET".equals(request.method) && "/image/latest".equals(request.path)) {
-                handleGetLatestImage(socket, request);
-                return;
-            }
-            if ("GET".equals(request.method) && "/clients".equals(request.path)) {
-                synchronized (clientsLock) {
-                    writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
-                            buildClientsPayloadLocked().toString());
-                }
-                return;
-            }
-            if ("GET".equals(request.method) && request.path.startsWith("/files/")) {
-                fileStreamHandler.handleFileDownload(
-                        socket,
-                        request.path.substring("/files/".length()),
-                        request.header("range"),
-                        fileOfferRegistry,
-                        () -> stopped,
-                        requestClientId(request));
-                return;
-            }
-            if ("POST".equals(request.method) && "/files/offer".equals(request.path)) {
-                handlePostFileOffer(socket, request.body);
-                return;
-            }
-            if ("POST".equals(request.method) && request.path.startsWith("/files/offer/") && request.path.endsWith("/respond")) {
-                String sub = request.path.substring("/files/offer/".length());
-                String batchId = sub.substring(0, sub.length() - "/respond".length());
-                handlePostFileOfferRespond(socket, batchId, request.body);
-                return;
-            }
-            if ("POST".equals(request.method) && "/clipboard".equals(request.path)) {
-                handleClipboardPost(socket, request.body);
-                return;
-            }
-            if ("POST".equals(request.method) && "/clients/kick".equals(request.path)) {
-                handleKickClientPost(socket, request.body);
-                return;
-            }
-            if ("POST".equals(request.method) && "/phone-clipboard".equals(request.path)) {
-                handlePhoneClipboardIngressPost(socket, request);
-                return;
-            }
-            writeResponse(socket, 404, "Not Found", "application/json; charset=utf-8",
-                    "{\"ok\":false,\"error\":\"not_found\"}");
         } catch (Throwable throwable) {
             logInfo(LOG_PREFIX + " error handling client request: " + throwable.getMessage());
+            currentKeepAlive.set(Boolean.FALSE);
             try {
                 if (socket != null && !socket.isClosed() && !socket.isOutputShutdown()) {
                     writeResponse(socket, 500, "Internal Server Error", "application/json; charset=utf-8",
                             "{\"ok\":false,\"error\":\"internal_server_error\"}");
+                    shouldCloseSocket = false;
                 }
             } catch (Throwable ignored) {
             }
-            closeQuietly(socket);
+        } finally {
+            currentKeepAlive.remove();
+            if (shouldCloseSocket) {
+                closeQuietly(socket);
+            }
         }
+    }
+
+    private boolean handleSingleRequest(Socket socket, InputStream input, Request request) throws Exception {
+        if (requiresActiveClientSession(request)
+                && isRevokedClientId(requestClientId(request))) {
+            currentKeepAlive.set(Boolean.FALSE);
+            writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"client_revoked\"}");
+            return false;
+        }
+        if ("GET".equals(request.method) && "/".equals(request.path)) {
+            currentKeepAlive.set(Boolean.FALSE);
+            writeAssetResponse(socket, "index.html", "text/html; charset=utf-8",
+                    INDEX_HTML.getBytes(StandardCharsets.UTF_8));
+            return false;
+        }
+        if ("GET".equals(request.method) && request.path.startsWith("/assets/")) {
+            currentKeepAlive.set(Boolean.FALSE);
+            writeAssetResponse(socket, request.path.substring(1),
+                    contentTypeForPath(request.path), null);
+            return false;
+        }
+        if ("GET".equals(request.method) && isRootAssetRequest(request.path)) {
+            currentKeepAlive.set(Boolean.FALSE);
+            writeAssetResponse(socket, request.path.substring(1),
+                    contentTypeForPath(request.path), null);
+            return false;
+        }
+        if ("GET".equals(request.method) && "/status".equals(request.path)) {
+            boolean statusAuthorized = !securityConfig.pairingRequired;
+            if (securityConfig.pairingRequired) {
+                String suppliedCode = extractSuppliedPairingCode(request);
+                if (!suppliedCode.isBlank()) {
+                    InetAddress remoteAddress = socket != null ? socket.getInetAddress() : null;
+                    long retryAfter = pairingRateLimiter.getRetryAfterSeconds(remoteAddress);
+                    if (retryAfter > 0) {
+                        writeResponse(socket, 429, "Too Many Requests",
+                                "application/json; charset=utf-8",
+                                "{\"ok\":false,\"error\":\"rate_limited\"}",
+                                Collections.singletonMap("Retry-After", String.valueOf(retryAfter)));
+                        return Boolean.TRUE.equals(currentKeepAlive.get());
+                    }
+                    if (isAuthorized(request)) {
+                        pairingRateLimiter.recordSuccess(remoteAddress);
+                        statusAuthorized = true;
+                    } else {
+                        pairingRateLimiter.recordFailure(remoteAddress);
+                        statusAuthorized = false;
+                    }
+                }
+            }
+            writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
+                    buildStatusJson(request, socket, statusAuthorized));
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if (requiresPairing(request, socket)) {
+            InetAddress remoteAddress = socket != null ? socket.getInetAddress() : null;
+            long retryAfter = pairingRateLimiter.getRetryAfterSeconds(remoteAddress);
+            if (retryAfter > 0) {
+                writeResponse(socket, 429, "Too Many Requests", "application/json; charset=utf-8",
+                        "{\"ok\":false,\"error\":\"rate_limited\"}",
+                        Collections.singletonMap("Retry-After", String.valueOf(retryAfter)));
+                return Boolean.TRUE.equals(currentKeepAlive.get());
+            }
+            String suppliedCode = extractSuppliedPairingCode(request);
+            if (suppliedCode.isBlank()) {
+                writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
+                        "{\"ok\":false,\"error\":\"pairing_required\"}");
+                return Boolean.TRUE.equals(currentKeepAlive.get());
+            }
+            if (!isAuthorized(request)) {
+                pairingRateLimiter.recordFailure(remoteAddress);
+                writeResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
+                        "{\"ok\":false,\"error\":\"pairing_required\"}");
+                return Boolean.TRUE.equals(currentKeepAlive.get());
+            }
+            pairingRateLimiter.recordSuccess(remoteAddress);
+        }
+        if ("GET".equals(request.method) && request.path.startsWith("/files/upload/")) {
+            String uploadId = request.path.substring("/files/upload/".length());
+            fileUploadHandler.handleUploadStatus(socket, uploadId, this::writeResponse);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("GET".equals(request.method) && request.path.startsWith("/files/offer/")) {
+            String batchId = request.path.substring("/files/offer/".length());
+            handleGetFileOfferStatus(socket, batchId);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("DELETE".equals(request.method) && request.path.startsWith("/files/batch/")) {
+            String batchId = request.path.substring("/files/batch/".length());
+            handleDeleteFileBatch(socket, batchId);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("POST".equals(request.method) && "/files/upload".equals(request.path)) {
+            currentKeepAlive.set(Boolean.FALSE);
+            synchronized (clientsLock) {
+                ensureClientHeartbeatThreadLocked();
+            }
+            fileUploadHandler.handleUpload(socket, input, request.headers, this::writeResponse,
+                    requestClientId(request));
+            return false;
+        }
+        readRequestBody(request, input);
+        if (request.bodyTooLarge) {
+            currentKeepAlive.set(Boolean.FALSE);
+            writeResponse(socket, 413, "Payload Too Large",
+                    "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"payload_too_large\"}");
+            return false;
+        }
+        if ("GET".equals(request.method) && "/events".equals(request.path)) {
+            currentKeepAlive.set(Boolean.FALSE);
+            attachEventClient(socket, request.header("user-agent"), request.query("clientId"));
+            return false;
+        }
+        if ("GET".equals(request.method) && "/state".equals(request.path)) {
+            writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
+                    buildLatestStateJson());
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("GET".equals(request.method) && "/image/latest".equals(request.path)) {
+            handleGetLatestImage(socket, request);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("GET".equals(request.method) && "/clients".equals(request.path)) {
+            synchronized (clientsLock) {
+                writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
+                        buildClientsPayloadLocked().toString());
+            }
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("GET".equals(request.method) && request.path.startsWith("/files/")) {
+            currentKeepAlive.set(Boolean.FALSE);
+            fileStreamHandler.handleFileDownload(
+                    socket,
+                    request.path.substring("/files/".length()),
+                    request.header("range"),
+                    fileOfferRegistry,
+                    () -> stopped,
+                    requestClientId(request));
+            return false;
+        }
+        if ("POST".equals(request.method) && "/files/offer".equals(request.path)) {
+            if (!isJsonContentType(request.header("content-type"))) {
+                writeResponse(socket, 415, "Unsupported Media Type", "application/json; charset=utf-8",
+                        "{\"ok\":false,\"error\":\"unsupported_media_type\"}");
+                return Boolean.TRUE.equals(currentKeepAlive.get());
+            }
+            handlePostFileOffer(socket, request.body);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("POST".equals(request.method) && request.path.startsWith("/files/offer/") && request.path.endsWith("/respond")) {
+            if (!isJsonContentType(request.header("content-type"))) {
+                writeResponse(socket, 415, "Unsupported Media Type", "application/json; charset=utf-8",
+                        "{\"ok\":false,\"error\":\"unsupported_media_type\"}");
+                return Boolean.TRUE.equals(currentKeepAlive.get());
+            }
+            String sub = request.path.substring("/files/offer/".length());
+            String batchId = sub.substring(0, sub.length() - "/respond".length());
+            handlePostFileOfferRespond(socket, batchId, request.body);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("POST".equals(request.method) && "/clipboard".equals(request.path)) {
+            handleClipboardPost(socket, request.body);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("POST".equals(request.method) && "/clients/kick".equals(request.path)) {
+            handleKickClientPost(socket, request.body);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        if ("POST".equals(request.method) && "/phone-clipboard".equals(request.path)) {
+            handlePhoneClipboardIngressPost(socket, request);
+            return Boolean.TRUE.equals(currentKeepAlive.get());
+        }
+        writeResponse(socket, 404, "Not Found", "application/json; charset=utf-8",
+                "{\"ok\":false,\"error\":\"not_found\"}");
+        return Boolean.TRUE.equals(currentKeepAlive.get());
+    }
+
+    private static boolean isJsonContentType(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        String normalized = contentType.trim().toLowerCase(Locale.US);
+        return normalized.equals("application/json") || normalized.startsWith("application/json;");
+    }
+
+    private void handleDeleteFileBatch(Socket socket, String batchId) throws Exception {
+        if (batchId == null || batchId.isBlank()) {
+            writeResponse(socket, 400, "Bad Request", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"invalid_batch_id\"}");
+            return;
+        }
+        fileUploadHandler.getActiveUploadRegistry().abortAndRemoveBatch(batchId);
+        fileOfferRegistry.cancelBatch(batchId);
+        fileStreamHandler.abortBatchStreams(batchId);
+        FileTransferNotificationManager.getInstance().cancelBatch(batchId);
+        FileTransferNotificationManager.getInstance().dismissOfferNotification(batchId);
+        writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
+                "{\"ok\":true,\"batchId\":" + JSONObject.quote(batchId) + "}");
     }
 
     private void handleGetFileOfferStatus(Socket socket, String batchId) throws Exception {
@@ -1089,16 +1187,35 @@ public final class ClipboardSyncWebPortal {
         }
         long totalSize = json.optLong("totalSize", 0L);
         JSONArray filesArray = json.optJSONArray("files");
+        if (filesArray != null && filesArray.length() > FileOfferRegistry.MAX_OFFERS_PER_BATCH) {
+            writeResponse(socket, 400, "Bad Request", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"too_many_files\"}");
+            return;
+        }
+        long maxFileSizeBytes = maxFileSizeBytesSupplier != null
+                ? maxFileSizeBytesSupplier.getAsLong()
+                : (10L * 1024L * 1024L * 1024L);
         List<IncomingOfferRegistry.FileInfo> files = new ArrayList<>();
         if (filesArray != null) {
             for (int i = 0; i < filesArray.length(); i++) {
                 JSONObject fileObj = filesArray.optJSONObject(i);
                 if (fileObj != null) {
+                    long fSize = fileObj.optLong("size", 0L);
+                    if (maxFileSizeBytes > 0L && fSize > maxFileSizeBytes) {
+                        writeResponse(socket, 413, "Payload Too Large", "application/json; charset=utf-8",
+                                "{\"ok\":false,\"error\":\"file_too_large\"}");
+                        return;
+                    }
                     files.add(new IncomingOfferRegistry.FileInfo(
                             fileObj.optString("name", "file"),
-                            fileObj.optLong("size", 0L)));
+                            fSize));
                 }
             }
+        }
+        if (maxFileSizeBytes > 0L && files.isEmpty() && totalSize > maxFileSizeBytes) {
+            writeResponse(socket, 413, "Payload Too Large", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"file_too_large\"}");
+            return;
         }
         boolean ask = askReceiveFilesSupplier != null ? askReceiveFilesSupplier.getAsBoolean() : true;
         if (!ask) {
@@ -1149,6 +1266,7 @@ public final class ClipboardSyncWebPortal {
                 fileOfferRegistry.acceptBatch(batchId);
             } else {
                 fileOfferRegistry.declineBatch(batchId);
+                FileTransferNotificationManager.getInstance().cancelBatch(batchId);
             }
             writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
                     "{\"ok\":true,\"state\":\"" + (accept ? "accepted" : "declined") + "\"}");
@@ -1174,6 +1292,7 @@ public final class ClipboardSyncWebPortal {
         Request request = new Request();
         request.method = parts.length > 0 ? parts[0].toUpperCase(Locale.US) : "";
         request.path = parts.length > 1 ? parts[1] : "/";
+        request.httpVersion = parts.length > 2 ? parts[2].toUpperCase(Locale.US) : "HTTP/1.0";
         request.headers = new HashMap<>();
         request.query = new HashMap<>();
         int queryIndex = request.path.indexOf('?');
@@ -1980,7 +2099,8 @@ public final class ClipboardSyncWebPortal {
         writer.write("Cache-Control: no-store\r\n");
         writer.write("Pragma: no-cache\r\n");
         writer.write("Expires: 0\r\n");
-        writer.write("Connection: close\r\n");
+        boolean keepAlive = Boolean.TRUE.equals(currentKeepAlive.get());
+        writer.write("Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n");
         if (extraHeaders != null) {
             for (Map.Entry<String, String> entry : extraHeaders.entrySet()) {
                 writer.write(entry.getKey() + ": " + entry.getValue() + "\r\n");
@@ -1990,7 +2110,9 @@ public final class ClipboardSyncWebPortal {
         writer.flush();
         socket.getOutputStream().write(bytes);
         socket.getOutputStream().flush();
-        closeQuietly(socket);
+        if (!keepAlive) {
+            closeQuietly(socket);
+        }
     }
 
     private static byte[] readAllBytes(InputStream input) throws IOException {
@@ -2071,6 +2193,7 @@ public final class ClipboardSyncWebPortal {
     private static final class Request {
         String method;
         String path;
+        String httpVersion;
         String body;
         Map<String, String> headers;
         Map<String, String> query;

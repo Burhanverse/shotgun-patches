@@ -1274,6 +1274,7 @@ public final class FileUploadHandlerTest {
                 () -> 100L * 1024L * 1024L,
                 (name, mime) -> new TempFileUploadSink(),
                 () -> 30);
+        handler.setMaxFileSizeBytesSupplier(() -> 0L);
 
         Map<String, String> headers = new HashMap<>();
         headers.put("content-length", String.valueOf(Long.MAX_VALUE));
@@ -1340,5 +1341,36 @@ public final class FileUploadHandlerTest {
             if (sink1.getFinalFile() != null) sink1.getFinalFile().delete();
             if (sink2.getFinalFile() != null) sink2.getFinalFile().delete();
         }
+    }
+
+    @Test
+    public void uploadExceedingMaxFileSizeReturns413() throws Exception {
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                new ActiveUploadRegistry(),
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> Long.MAX_VALUE,
+                (name, mime) -> new TempFileUploadSink(),
+                () -> 30);
+        handler.setMaxFileSizeBytesSupplier(() -> 100L);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("content-length", "200");
+        headers.put("x-upload-id", "up-too-large");
+        headers.put("x-file-name", "huge.bin");
+        headers.put("x-file-size", "200");
+        headers.put("x-file-offset", "0");
+
+        AtomicBoolean wrote413 = new AtomicBoolean(false);
+        handler.handleUpload(null, new ByteArrayInputStream(new byte[0]), headers,
+                (s, status, reason, ct, body, extra) -> {
+                    if (status == 413 && body.contains("file_too_large")) {
+                        wrote413.set(true);
+                    }
+                });
+
+        Assert.assertTrue(wrote413.get());
     }
 }

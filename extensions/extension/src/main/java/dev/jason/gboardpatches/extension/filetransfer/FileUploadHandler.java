@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 
 public final class FileUploadHandler {
     private static final String TAG = "FileUploadHandler";
@@ -68,6 +69,7 @@ public final class FileUploadHandler {
     private final boolean ownsScheduledExecutor;
     private volatile BooleanSupplier acceptFilesSupplier;
     private volatile BooleanSupplier askReceiveFilesSupplier = () -> true;
+    private volatile LongSupplier maxFileSizeBytesSupplier = () -> 10L * 1024L * 1024L * 1024L;
     private volatile FreeSpaceProvider freeSpaceProvider;
     private final UploadSinkFactory sinkFactory;
     private final IntSupplier sdkVersionSupplier;
@@ -155,6 +157,12 @@ public final class FileUploadHandler {
 
     public void setAskReceiveFilesSupplier(BooleanSupplier askReceiveFilesSupplier) {
         this.askReceiveFilesSupplier = askReceiveFilesSupplier != null ? askReceiveFilesSupplier : () -> true;
+    }
+
+    public void setMaxFileSizeBytesSupplier(LongSupplier maxFileSizeBytesSupplier) {
+        this.maxFileSizeBytesSupplier = maxFileSizeBytesSupplier != null
+                ? maxFileSizeBytesSupplier
+                : () -> 10L * 1024L * 1024L * 1024L;
     }
 
     public void setNotificationManager(FileTransferNotificationManager notificationManager) {
@@ -324,6 +332,15 @@ public final class FileUploadHandler {
         } catch (NumberFormatException exception) {
             writer.write(socket, 400, "Bad Request", "application/json; charset=utf-8",
                     "{\"ok\":false,\"error\":\"invalid_file_size\"}", null);
+            return;
+        }
+
+        long maxFileSizeBytes = maxFileSizeBytesSupplier != null
+                ? maxFileSizeBytesSupplier.getAsLong()
+                : (10L * 1024L * 1024L * 1024L);
+        if (maxFileSizeBytes > 0L && fileSize > maxFileSizeBytes) {
+            writer.write(socket, 413, "Payload Too Large", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"file_too_large\"}", null);
             return;
         }
 

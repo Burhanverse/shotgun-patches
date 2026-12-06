@@ -153,7 +153,7 @@ public final class GboardWebClipboardCaptureBootstrap {
             return;
         }
 
-        if (hasImageContent(clipData)) {
+        if (hasImageContent(context, clipData)) {
             android.net.Uri imageUri = currentClipboardImageUri(clipData);
             if (imageUri != null) {
                 byte[] imageBytes = readImageBytes(context, imageUri, MAX_IMAGE_BYTES);
@@ -295,7 +295,7 @@ public final class GboardWebClipboardCaptureBootstrap {
 
     private static final int MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-    private static boolean hasImageContent(ClipData clipData) {
+    private static boolean hasImageContent(Context context, ClipData clipData) {
         try {
             if (clipData == null || clipData.getItemCount() <= 0) {
                 return false;
@@ -310,7 +310,11 @@ public final class GboardWebClipboardCaptureBootstrap {
                 }
             }
             android.net.Uri uri = clipData.getItemAt(0).getUri();
-            return uri != null;
+            if (uri != null && context != null) {
+                String resolvedMime = context.getContentResolver().getType(uri);
+                return resolvedMime != null && resolvedMime.toLowerCase(java.util.Locale.US).startsWith("image/");
+            }
+            return false;
         } catch (Throwable ignored) {
             return false;
         }

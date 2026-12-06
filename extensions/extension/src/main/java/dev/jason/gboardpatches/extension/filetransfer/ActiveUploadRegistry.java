@@ -209,6 +209,7 @@ public final class ActiveUploadRegistry {
         if (batchId == null || batchId.isBlank()) {
             return Collections.emptyList();
         }
+        cancelledBatches.put(batchId, System.currentTimeMillis());
         List<UploadSession> aborted = new ArrayList<>();
         Iterator<Map.Entry<String, UploadSession>> iterator = sessions.entrySet().iterator();
         while (iterator.hasNext()) {

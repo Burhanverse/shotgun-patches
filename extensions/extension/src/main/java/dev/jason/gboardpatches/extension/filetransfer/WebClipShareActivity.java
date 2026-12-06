@@ -103,6 +103,9 @@ public final class WebClipShareActivity extends Activity {
         }
 
         if (uris.size() > FileOfferRegistry.MAX_OFFERS_PER_BATCH) {
+            Toast.makeText(this,
+                    "Only the first " + FileOfferRegistry.MAX_OFFERS_PER_BATCH + " files can be sent at once",
+                    Toast.LENGTH_SHORT).show();
             uris = uris.subList(0, FileOfferRegistry.MAX_OFFERS_PER_BATCH);
         }
 

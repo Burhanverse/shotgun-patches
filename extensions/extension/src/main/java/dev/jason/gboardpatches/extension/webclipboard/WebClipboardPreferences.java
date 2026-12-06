@@ -18,6 +18,7 @@ public final class WebClipboardPreferences {
     public static final String PREF_KEY_PAIRING_CODE = "pref_web_clipboard_pairing_code";
     public static final String PREF_KEY_LOOPBACK_INGRESS_TOKEN =
             "pref_web_clipboard_loopback_ingress_token";
+    public static final String PREF_KEY_MAX_FILE_SIZE_BYTES = "max_file_size_bytes";
 
 
     public static final boolean DEFAULT_ENABLED = false;
@@ -28,6 +29,7 @@ public final class WebClipboardPreferences {
     public static final boolean DEFAULT_ASK_RECEIVE_FILES = true;
     public static final String DEFAULT_PAIRING_CODE = "0000";
     public static final String DEFAULT_LOOPBACK_INGRESS_TOKEN = "";
+    public static final long DEFAULT_MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L * 1024L;
 
     private static final int LOOPBACK_INGRESS_TOKEN_BYTES = 32;
     private static final int MIN_LOOPBACK_INGRESS_TOKEN_LENGTH = 32;
@@ -248,6 +250,26 @@ public final class WebClipboardPreferences {
             return;
         }
         preferences.edit().putString(PREF_KEY_PAIRING_CODE, sanitizePairingCode(code)).commit();
+    }
+
+    public static long getMaxFileSizeBytes(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_MAX_FILE_SIZE_BYTES;
+        }
+        try {
+            long val = preferences.getLong(PREF_KEY_MAX_FILE_SIZE_BYTES, DEFAULT_MAX_FILE_SIZE_BYTES);
+            return val > 0L ? val : DEFAULT_MAX_FILE_SIZE_BYTES;
+        } catch (Throwable ignored) {
+            return DEFAULT_MAX_FILE_SIZE_BYTES;
+        }
+    }
+
+    public static void setMaxFileSizeBytes(SharedPreferences preferences, long maxBytes) {
+        if (preferences == null) {
+            return;
+        }
+        long clamped = maxBytes > 0L ? maxBytes : DEFAULT_MAX_FILE_SIZE_BYTES;
+        preferences.edit().putLong(PREF_KEY_MAX_FILE_SIZE_BYTES, clamped).commit();
     }
 
     public static String regeneratePairingCode(SharedPreferences preferences) {

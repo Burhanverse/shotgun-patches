@@ -1280,4 +1280,161 @@ public final class ClipboardSyncWebPortalFileTransferTest {
             portal.stop();
         }
     }
+
+    @Test
+    public void deleteFileBatchCancelsOffersAndUploads() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.start();
+        try {
+            portal.getFileOfferRegistry().registerBatch("del-batch-1", true);
+            Assert.assertTrue(portal.getFileOfferRegistry().hasBatch("del-batch-1"));
+
+            HttpResponse resp = sendRequest(portal.getPort(),
+                    "DELETE /files/batch/del-batch-1 HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Connection: close\r\n\r\n");
+            Assert.assertEquals(200, resp.statusCode);
+            Assert.assertFalse(portal.getFileOfferRegistry().hasBatch("del-batch-1"));
+            Assert.assertTrue(portal.getFileUploadHandler().getActiveUploadRegistry().isBatchCancelled("del-batch-1"));
+        } finally {
+            portal.stop();
+        }
+    }
+
+    @Test
+    public void keepAliveSupportsMultipleRequestsOnSingleSocket() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.start();
+        try (Socket socket = new Socket("127.0.0.1", portal.getPort())) {
+            java.io.OutputStream out = socket.getOutputStream();
+            java.io.InputStream in = socket.getInputStream();
+
+            out.write(("GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            HttpResponse r1 = readResponseFromStream(in);
+            Assert.assertEquals(200, r1.statusCode);
+
+            out.write(("GET /state HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Pairing-Code: 1234\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            HttpResponse r2 = readResponseFromStream(in);
+            Assert.assertEquals(200, r2.statusCode);
+        } finally {
+            portal.stop();
+        }
+    }
+
+    private static HttpResponse readResponseFromStream(java.io.InputStream in) throws Exception {
+        StringBuilder headerBuf = new StringBuilder();
+        int prev = -1;
+        int cur;
+        int matched = 0;
+        while ((cur = in.read()) != -1) {
+            headerBuf.append((char) cur);
+            if ((prev == '\r' && cur == '\n')) {
+                matched++;
+                if (matched == 2) {
+                    break;
+                }
+            } else if (cur != '\r') {
+                matched = 0;
+            }
+            prev = cur;
+        }
+        String rawHeaders = headerBuf.toString();
+        String[] lines = rawHeaders.split("\r\n");
+        int status = Integer.parseInt(lines[0].split(" ")[1]);
+        int contentLen = 0;
+        for (int i = 1; i < lines.length; i++) {
+            int colon = lines[i].indexOf(':');
+            if (colon > 0 && "content-length".equalsIgnoreCase(lines[i].substring(0, colon).trim())) {
+                contentLen = Integer.parseInt(lines[i].substring(colon + 1).trim());
+            }
+        }
+        byte[] body = new byte[contentLen];
+        int offset = 0;
+        while (offset < contentLen) {
+            int r = in.read(body, offset, contentLen - offset);
+            if (r < 0) break;
+            offset += r;
+        }
+        return new HttpResponse(status, new HashMap<>(), body);
+    }
+
+    @Test
+    public void offerRejectsNonJson415TooManyFiles400AndFileTooLarge413() throws Exception {
+        ClipboardSyncWebPortal portal = new ClipboardSyncWebPortal(
+                0,
+                0,
+                text -> { },
+                ClipboardSyncWebPortal.WebAssets.empty(),
+                new ClipboardSyncWebPortal.SecurityConfig(true, "1234", LOOPBACK_TOKEN));
+        portal.setMaxFileSizeBytesSupplier(() -> 1024L);
+        portal.start();
+        try {
+            String offerBody = "{\"batchId\":\"b-415\",\"files\":[{\"name\":\"a.txt\",\"size\":10}],\"totalSize\":10}";
+            HttpResponse r415 = sendRequest(portal.getPort(),
+                    "POST /files/offer HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: text/plain\r\n"
+                            + "Content-Length: " + offerBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + offerBody);
+            Assert.assertEquals(415, r415.statusCode);
+
+            String bigBody = "{\"batchId\":\"b-413\",\"files\":[{\"name\":\"huge.bin\",\"size\":2048}],\"totalSize\":2048}";
+            HttpResponse r413 = sendRequest(portal.getPort(),
+                    "POST /files/offer HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + bigBody.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + bigBody);
+            Assert.assertEquals(413, r413.statusCode);
+
+            StringBuilder manyFiles = new StringBuilder("{\"batchId\":\"b-400\",\"files\":[");
+            for (int i = 0; i < 201; i++) {
+                if (i > 0) manyFiles.append(",");
+                manyFiles.append("{\"name\":\"f").append(i).append(".txt\",\"size\":1}");
+            }
+            manyFiles.append("],\"totalSize\":201}");
+            String manyStr = manyFiles.toString();
+            HttpResponse r400 = sendRequest(portal.getPort(),
+                    "POST /files/offer HTTP/1.1\r\n"
+                            + "Host: 127.0.0.1\r\n"
+                            + "X-Pairing-Code: 1234\r\n"
+                            + "Content-Type: application/json\r\n"
+                            + "Content-Length: " + manyStr.length() + "\r\n"
+                            + "Connection: close\r\n\r\n"
+                            + manyStr);
+            Assert.assertEquals(400, r400.statusCode);
+            Assert.assertTrue(r400.bodyString().contains("too_many_files"));
+        } finally {
+            portal.stop();
+        }
+    }
+
+    @Test
+    public void hasImageContentRejectsNonImageUri() {
+        android.content.ClipData nonImageUri = android.content.ClipData.newRawUri(
+                "file", android.net.Uri.parse("content://com.example.docs/file.pdf"));
+        Assert.assertFalse(ClipboardSyncService.hasImageContent(org.robolectric.RuntimeEnvironment.getApplication(), nonImageUri));
+
+        android.content.ClipData imageClip = new android.content.ClipData(
+                "img", new String[]{"image/png"},
+                new android.content.ClipData.Item(android.net.Uri.parse("content://com.example.img/1.png")));
+        Assert.assertTrue(ClipboardSyncService.hasImageContent(org.robolectric.RuntimeEnvironment.getApplication(), imageClip));
+    }
 }

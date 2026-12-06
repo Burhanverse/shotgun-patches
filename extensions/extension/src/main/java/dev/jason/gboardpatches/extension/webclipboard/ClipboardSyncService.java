@@ -402,6 +402,8 @@ public final class ClipboardSyncService extends Service {
             portal.setContext(this);
             portal.setAskReceiveFilesSupplier(() ->
                     WebClipboardPreferences.isAskReceiveFiles(WebClipboardPreferences.preferences(this)));
+            portal.setMaxFileSizeBytesSupplier(() ->
+                    WebClipboardPreferences.getMaxFileSizeBytes(WebClipboardPreferences.preferences(this)));
             portal.getFileStreamHandler().setLockController(lockController);
             portal.getFileStreamHandler().setNotificationManager(notificationManager);
             portal.getFileUploadHandler().setContext(this);
@@ -479,7 +481,7 @@ public final class ClipboardSyncService extends Service {
             if (clipData == null || isWebClipboardEcho(clipData)) {
                 return;
             }
-            if (hasImageContent(clipData)) {
+            if (hasImageContent(this, clipData)) {
                 Uri imageUri = currentClipboardImageUri(clipData);
                 if (imageUri != null) {
                     byte[] imageBytes = readImageBytes(this, imageUri, MAX_IMAGE_BYTES);
@@ -726,7 +728,7 @@ public final class ClipboardSyncService extends Service {
         if (clipData == null || isWebClipboardEcho(clipData)) {
             return;
         }
-        if (hasImageContent(clipData)) {
+        if (hasImageContent(this, clipData)) {
             Uri imageUri = currentClipboardImageUri(clipData);
             if (imageUri != null) {
                 byte[] imageBytes = readImageBytes(this, imageUri, MAX_IMAGE_BYTES);
@@ -923,7 +925,7 @@ public final class ClipboardSyncService extends Service {
         }
     }
 
-    private static boolean hasImageContent(ClipData clipData) {
+    static boolean hasImageContent(Context context, ClipData clipData) {
         try {
             if (clipData == null || clipData.getItemCount() <= 0) {
                 return false;
@@ -938,7 +940,11 @@ public final class ClipboardSyncService extends Service {
                 }
             }
             Uri uri = clipData.getItemAt(0).getUri();
-            return uri != null;
+            if (uri != null && context != null) {
+                String resolvedMime = context.getContentResolver().getType(uri);
+                return resolvedMime != null && resolvedMime.toLowerCase(java.util.Locale.US).startsWith("image/");
+            }
+            return false;
         } catch (Throwable ignored) {
             return false;
         }
