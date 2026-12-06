@@ -4,8 +4,6 @@ import dev.jason.gboardpatches.patches.gboard.features.closeproactivesuggestions
 import dev.jason.gboardpatches.patches.gboard.features.closeproactivesuggestions.gboardCloseProactiveSuggestionsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.flowmode.gboardFlowModeFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.flowmode.gboardFlowModeGesturePatch
-import dev.jason.gboardpatches.patches.gboard.features.quickinsert.gboardQuickInsertFeatureMarkerPatch
-import dev.jason.gboardpatches.patches.gboard.features.quickinsert.gboardQuickInsertFlagValuePatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -21,18 +19,16 @@ class GboardRuntimePatchesContractTest {
         val flow = registrations.single { patch ->
             patch.name == "Hyperspeed Typing Animation"
         }
-        val quick = registrations.single { patch -> patch.name == "Quick Insert" }
+        assertTrue(registrations.none { it.name == "Quick Insert" })
 
         assertSame(gboardCloseProactiveSuggestionsPatch, close)
         assertSame(gboardFlowModeAnimationPatch, flow)
-        assertSame(gboardQuickInsertPatch, quick)
 
         val generated = generatedPublishedPatches().associateBy { patch ->
             patch["name"].asString
         }
         assertTrue(generated.getValue(close.name!!)["use"].asBoolean)
         assertTrue(generated.getValue(flow.name!!)["use"].asBoolean)
-        assertTrue(generated.getValue(quick.name!!)["use"].asBoolean)
     }
 
     @Test
@@ -50,13 +46,6 @@ class GboardRuntimePatchesContractTest {
         assertTrue(gboardFlowModeAnimationPatch.dependencies.any { dependency ->
             dependency === gboardFlowModeGesturePatch
         })
-
-        assertTrue(gboardQuickInsertPatch.dependencies.any { dependency ->
-            dependency === gboardQuickInsertFeatureMarkerPatch
-        })
-        assertTrue(gboardQuickInsertPatch.dependencies.any { dependency ->
-            dependency === gboardQuickInsertFlagValuePatch
-        })
     }
 
     @Test
@@ -70,11 +59,6 @@ class GboardRuntimePatchesContractTest {
             "持續快速輸入時顯示動畫，並支援所有鍵盤\n" +
                 "Show the animation during sustained fast typing with support for all keyboards.",
             gboardFlowModeAnimationPatch.description,
-        )
-        assertEquals(
-            "啟用快速插入面板與工具列入口\n" +
-                "Enable the Quick Insert panel and toolbar access point.",
-            gboardQuickInsertPatch.description,
         )
     }
 }

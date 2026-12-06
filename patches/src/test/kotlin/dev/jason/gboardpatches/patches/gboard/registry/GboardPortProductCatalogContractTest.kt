@@ -5,24 +5,22 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboardAccessibilityLayoutFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.accesspointcount.gboardAccessPointCountFlagValuePatch
-import dev.jason.gboardpatches.patches.gboard.features.accesspointsmenu.gboardAccessPointsMenuFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.addsymbols.gboardZhuyinCustomSymbolsEntryPatch
 import dev.jason.gboardpatches.patches.gboard.features.advancedvoice.gboardAdvancedVoiceFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.bluetoothmicrophone.gboardBluetoothMicrophoneFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.clipboardcontentlimit.gboardClipboardContentLimitFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.closeproactivesuggestions.gboardCloseProactiveSuggestionsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadFlagValuePatch
-import dev.jason.gboardpatches.patches.gboard.features.emojisize.gboardEmojiSizeFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.englishqwerty.gboardEnglishQwertySoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardDeviceIntelligenceFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardGrammarCheckerFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardInlineSuggestionsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardKeyShapeSelectionFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.hidelongpressaccents.gboardHideLongPressAccentsSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.ocr.gboardOcrFlagValuePatch
-import dev.jason.gboardpatches.patches.gboard.features.quickinsert.gboardQuickInsertFlagValuePatch
+import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.longpressquickactions.gboardLongPressQuickActionsSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.spacebarlogo.gboardSpacebarLogoSoftKeyPatch
-import dev.jason.gboardpatches.patches.gboard.features.toprowswipe.gboardTopRowSwipeSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.zhuyinbottomrow.gboardZhuyinBottomRowWeightSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.zhuyinslide.gboardZhuyinSlideSoftKeyPatch
@@ -50,7 +48,7 @@ class GboardPortProductCatalogContractTest {
     @Test
     fun catalogIsDeterministicAndDeclaresSelectedOnlyZeroSelectionComposition() {
         assertEquals("gboard-port-product-catalog.v1", catalog["format"].asString)
-        assertEquals("1.17.0", catalog["catalog_version"].asString)
+        assertEquals("1.26.0", catalog["catalog_version"].asString)
         val composition = catalog.getAsJsonObject("composition")
         assertEquals(
             setOf("selected_only_call_chain", "runtime_feature_mask"),
@@ -73,6 +71,17 @@ class GboardPortProductCatalogContractTest {
             StandardCharsets.UTF_8,
         ).trim()
         assertEquals(expectedDigest, sha256(normalizedCatalogBytes()))
+    }
+
+    @Test
+    fun frostedNavigationDeclaresItsModelAndBothRuntimeDelegates() {
+        val feature = features().single { it["feature_id"].asString == "frosted_glass" }
+        val contribution = feature.getAsJsonArray("contributions").single().asJsonObject
+        assertTrue(contribution.getAsJsonArray("required_bindings").map { it.asString }.containsAll(
+            listOf("frosted_nav_apply", "frosted_nav_params_constructor", "frosted_nav_color",
+                "frosted_nav_divider", "frosted_nav_body", "frosted_nav_header", "frosted_nav_light")))
+        assertTrue(contribution.getAsJsonArray("runtime_calls").map { it.asString }.containsAll(
+            listOf("FROSTED_GLASS_RUNTIME_ON_APPLY_NAV_BAR_ENTRY", "FROSTED_GLASS_RUNTIME_ON_APPLY_NAV_BAR_EXIT")))
     }
 
     @Test
@@ -147,14 +156,14 @@ class GboardPortProductCatalogContractTest {
     }
 
     @Test
-    fun admittedBindingUnionExactlyMatchesTheAuthoritative1853Profile() {
+    fun admittedBindingUnionExactlyMatchesTheAuthoritative1854Profile() {
         val bindingProfile = JsonParser.parseString(
             Files.readString(
                 repositoryRoot().resolve(BINDINGS_PATH),
                 StandardCharsets.UTF_8,
             ),
         ).asJsonObject
-        assertEquals("18.5.4", bindingProfile["target_version"].asString)
+        assertEquals("18.8.3", bindingProfile["target_version"].asString)
         val authoritativeKeys = bindingProfile.getAsJsonObject("bindings").keySet()
         val authoritativeKinds = bindingProfile.getAsJsonObject("bindings").entrySet()
             .associate { (key, binding) -> key to binding.asJsonObject["kind"].asString }
@@ -175,7 +184,7 @@ class GboardPortProductCatalogContractTest {
                 }
         }.toSet()
 
-        assertEquals(204, authoritativeKeys.size)
+        assertEquals(238, authoritativeKeys.size)
         assertEquals(authoritativeKeys, requiredKeys)
         assertEquals(
             authoritativeKinds,
@@ -198,7 +207,7 @@ class GboardPortProductCatalogContractTest {
     }
 
     @Test
-    fun flagFamilyDeclaresSixteenSelectedOnlyComposerCallsInCanonicalOrder() {
+    fun flagFamilyDeclaresSeventeenSelectedOnlyComposerCallsInCanonicalOrder() {
         val flagContributions = features().flatMap { feature ->
             feature.getAsJsonArray("contributions")
                 .map { contribution -> contribution.asJsonObject }
@@ -208,22 +217,23 @@ class GboardPortProductCatalogContractTest {
                 .map { contribution -> feature["feature_id"].asString to contribution }
         }.sortedBy { (_, contribution) -> contribution["order"].asInt }
 
-        assertEquals(16, flagContributions.size)
+        assertEquals(17, flagContributions.size)
         assertEquals(
             listOf(
-                10, 20, 30, 40, 100, 200, 300, 400,
-                500, 600, 700, 800, 900, 1000, 1200, 1300,
+                5, 10, 20, 30, 40, 200, 300,
+                500, 600, 700, 800, 900, 1000, 1300, 1400, 1500, 1600,
             ),
             flagContributions.map { (_, contribution) -> contribution["order"].asInt },
         )
         val runtimeCalls = flagContributions.map { (_, contribution) ->
             contribution.getAsJsonArray("runtime_calls").first().asString
         }
-        assertEquals(16, runtimeCalls.distinct().size)
+        assertEquals(17, runtimeCalls.distinct().size)
         assertFalse("FEATURE_FLAGS_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE" in runtimeCalls)
-        flagContributions.forEach { (_, contribution) ->
+        flagContributions.forEach { (featureId, contribution) ->
             assertEquals(
-                setOf("flag_bool_getter", "flag_name_field"),
+                setOf("flag_bool_getter", "flag_name_field") +
+                    if (featureId == "language_model_versions") setOf("language_models_baked_getter") else emptySet(),
                 contribution.getAsJsonArray("required_bindings").map { it.asString }.toSet(),
             )
         }
@@ -235,16 +245,19 @@ class GboardPortProductCatalogContractTest {
     @Test
     fun gestureFamilyAndTogglePopupDeclareSeparateCanonicalContributions() {
         val byFeatureId = features().associateBy { feature -> feature["feature_id"].asString }
-        val topRowGesture = byFeatureId.getValue("swipeable_custom_top_row")
-            .getAsJsonArray("contributions")
-            .map { it.asJsonObject }
-            .single { it["anchor_family_id"].asString == "gesture_dispatch" }
+        val gestureFeatureIds = features().filter { feature ->
+            feature.getAsJsonArray("contributions").any { contribution ->
+                contribution.asJsonObject["anchor_family_id"].asString == "gesture_dispatch"
+            }
+        }.map { feature -> feature["feature_id"].asString }.toSet()
         assertEquals(
-            listOf(
-                "TOP_ROW_SWIPE_RUNTIME_MAYBE_CONSUME_TOP_ROW_SWIPE",
-                "TOP_ROW_SWIPE_RUNTIME_MAYBE_CONSUME_QUICK_JS_TOP_ROW_PRESS",
+            setOf(
+                "flow_mode_animation",
+                "long_press_editing_shortcuts",
+                "shotgun_keyboard",
+                "zhuyin_quick_traditional_simplified_toggle",
             ),
-            topRowGesture.getAsJsonArray("runtime_calls").map { it.asString },
+            gestureFeatureIds,
         )
 
         val toggleContributions = byFeatureId
@@ -326,7 +339,6 @@ class GboardPortProductCatalogContractTest {
                 "english_qwerty_up_flick_uppercase.pointer" to lifecycle,
                 "long_press_editing_shortcuts.pointer" to
                     lifecycle,
-                "swipeable_custom_top_row.pointer" to lifecycle,
                 "zhuyin_slide_input.pointer" to lifecycle,
             ),
             pointerBindingsByContribution,
@@ -345,11 +357,6 @@ class GboardPortProductCatalogContractTest {
                     "LONG_PRESS_QUICK_ACTIONS_RUNTIME_MAYBE_ENSURE_LONG_PRESS_SCHEDULED",
                     "LONG_PRESS_QUICK_ACTIONS_RUNTIME_ON_GLOBE_POINTER_FINISH",
                     "LONG_PRESS_QUICK_ACTIONS_RUNTIME_ON_GLOBE_POINTER_CANCEL",
-                ),
-                "swipeable_custom_top_row.pointer" to listOf(
-                    "TOP_ROW_SWIPE_RUNTIME_MAYBE_ARM_AND_RESOLVE_TOP_ROW_OWNER",
-                    "TOP_ROW_SWIPE_RUNTIME_FINISH_SWIPE_SESSION",
-                    "TOP_ROW_SWIPE_RUNTIME_CLEAR_SWIPE_SESSION",
                 ),
                 "zhuyin_slide_input.pointer" to listOf(
                     "ZHUYIN_SLIDE_RUNTIME_MAYBE_CAPTURE_AND_SHOULD_SUPPRESS_RETARGET",
@@ -426,7 +433,7 @@ class GboardPortProductCatalogContractTest {
 
         assertEquals(8, SOFT_KEY_FEATURE_CONTRACTS.size)
         assertEquals(
-            11,
+            10,
             features().sumOf { feature ->
                 feature.getAsJsonArray("contributions").count { contribution ->
                     contribution.asJsonObject["anchor_family_id"].asString == "soft_key_bind"
@@ -633,7 +640,7 @@ class GboardPortProductCatalogContractTest {
     private data class FlagFeatureContract(
         val featureId: String,
         val composerFeature: GboardFlagFamilyFeature,
-        val contributionPatch: Patch<*>,
+        val contributionPatch: Patch,
         val contributionProperty: String,
         val contributionSource: String,
         val markerSource: String,
@@ -642,7 +649,7 @@ class GboardPortProductCatalogContractTest {
     private data class SoftKeyFeatureContract(
         val featureId: String,
         val composerFeature: GboardSoftKeyFamilyFeature,
-        val contributionPatch: Patch<*>,
+        val contributionPatch: Patch,
         val contributionProperty: String,
         val contributionSource: String,
     )
@@ -673,15 +680,14 @@ class GboardPortProductCatalogContractTest {
             "patches/src/main/kotlin/**/*.kt",
         )
         val EXPECTED_MIGRATION_SCOPES = mapOf(
+            "language_model_versions" to "version-sensitive",
             "access_point_count" to "version-sensitive",
-            "access_points_menu_style" to "version-sensitive",
             "add_gboard_signature_bypass" to "version-sensitive",
             "advanced_voice_typing" to "version-sensitive",
             "ai_writing_tools" to "version-sensitive",
             "amoled_theme" to "version-sensitive",
             "amoled_monet" to "version-sensitive",
-            "backup_restore" to "version-neutral-extension",
-            "change_emoji_size" to "version-sensitive",
+            "backup_restore" to "version-sensitive",
             "clipboard_custom_character_limit" to "version-sensitive",
             "clipboard_enhancements" to "version-sensitive",
             "close_proactive_suggestions" to "version-sensitive",
@@ -689,6 +695,7 @@ class GboardPortProductCatalogContractTest {
             "custom_symbols" to "version-sensitive",
             "developer_options" to "version-sensitive",
             "editing_access_points" to "version-sensitive",
+            "emoji_kitchen_browse" to "version-sensitive",
             "emojis_stickers_gifs_tab_order" to "version-sensitive",
             "enable_accessibility_layout" to "version-sensitive",
             "enable_cursor_trackpad_mode" to "version-sensitive",
@@ -701,17 +708,20 @@ class GboardPortProductCatalogContractTest {
             "frosted_glass" to "version-sensitive",
             "g_logo_on_spacebar" to "version-sensitive",
             "grammar_checker" to "version-sensitive",
+            "hide_long_press_accents" to "version-sensitive",
             "incognito_mode_toggle" to "version-sensitive",
             "inline_suggestions" to "version-sensitive",
             "key_shape_selection" to "version-sensitive",
+            "keypress_haptics" to "version-sensitive",
             "lan_ftp_server" to "version-neutral-extension",
             "latin_globe_key_ignore_interval" to "version-sensitive",
             "long_press_editing_shortcuts" to "version-sensitive",
             "package_rename" to "generic",
-            "quick_insert" to "version-sensitive",
             "rounded_keyboard_panel" to "version-sensitive",
             "settings_homepage_override" to "version-sensitive",
             "shotgun_keyboard" to "version-sensitive",
+            "shift_backspace_forward_delete" to "version-sensitive",
+            "second_toolbar_row" to "version-sensitive",
             "simple_calculator" to "version-sensitive",
             "swipe_down_to_dismiss_keyboard" to "version-sensitive",
             "swipeable_custom_top_row" to "version-sensitive",
@@ -723,20 +733,36 @@ class GboardPortProductCatalogContractTest {
         )
         val FLAG_FEATURE_CONTRACTS = listOf(
             FlagFeatureContract(
+                "emoji_kitchen_browse",
+                GboardFlagFamilyFeature.EMOJI_KITCHEN_BROWSE,
+                dev.jason.gboardpatches.patches.gboard.features.emojikitchenbrowse.gboardEmojiKitchenBrowseFlagValuePatch,
+                "gboardEmojiKitchenBrowseFlagValuePatch",
+                FEATURE_ROOT + "emojikitchenbrowse/GboardEmojiKitchenBrowseFlagValuePatch.kt",
+                FEATURE_ROOT + "emojikitchenbrowse/GboardEmojiKitchenBrowseFeatureMarkerPatch.kt",
+            ),
+            FlagFeatureContract(
+                "keypress_haptics",
+                GboardFlagFamilyFeature.KEYPRESS_HAPTICS,
+                dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFlagValuePatch,
+                "gboardKeypressHapticsFlagValuePatch",
+                FEATURE_ROOT + "keypresshaptics/GboardKeypressHapticsFlagValuePatch.kt",
+                FEATURE_ROOT + "keypresshaptics/GboardKeypressHapticsFeatureMarkerPatch.kt",
+            ),
+            FlagFeatureContract(
+                "language_model_versions",
+                GboardFlagFamilyFeature.LANGUAGE_MODELS,
+                gboardLanguageModelFlagValuePatch,
+                "gboardLanguageModelFlagValuePatch",
+                FEATURE_ROOT + "languagemodels/GboardLanguageModelFlagValuePatch.kt",
+                FEATURE_ROOT + "languagemodels/GboardLanguageModelFeatureMarkerPatch.kt",
+            ),
+            FlagFeatureContract(
                 "access_point_count",
                 GboardFlagFamilyFeature.ACCESS_POINT_COUNT,
                 gboardAccessPointCountFlagValuePatch,
                 "gboardAccessPointCountFlagValuePatch",
                 FEATURE_ROOT + "accesspointcount/GboardAccessPointCountFlagValuePatch.kt",
                 FEATURE_ROOT + "accesspointcount/GboardAccessPointCountFeatureMarkerPatch.kt",
-            ),
-            FlagFeatureContract(
-                "access_points_menu_style",
-                GboardFlagFamilyFeature.ACCESS_POINTS_MENU_STYLE,
-                gboardAccessPointsMenuFlagValuePatch,
-                "gboardAccessPointsMenuFlagValuePatch",
-                FEATURE_ROOT + "accesspointsmenu/GboardAccessPointsMenuFlagValuePatch.kt",
-                FEATURE_ROOT + "accesspointsmenu/GboardAccessPointsMenuFeatureMarkerPatch.kt",
             ),
             FlagFeatureContract(
                 "advanced_voice_typing",
@@ -753,14 +779,6 @@ class GboardPortProductCatalogContractTest {
                 "gboardAiWritingToolsFlagValuePatch",
                 FEATURE_ROOT + "writingtools/GboardAiWritingToolsFlagValuePatch.kt",
                 FEATURE_ROOT + "writingtools/GboardAiWritingToolsPatchConstants.kt",
-            ),
-            FlagFeatureContract(
-                "change_emoji_size",
-                GboardFlagFamilyFeature.CHANGE_EMOJI_SIZE,
-                gboardEmojiSizeFlagValuePatch,
-                "gboardEmojiSizeFlagValuePatch",
-                FEATURE_ROOT + "emojisize/GboardEmojiSizeFlagValuePatch.kt",
-                FEATURE_ROOT + "emojisize/GboardEmojiSizeFeatureMarkerPatch.kt",
             ),
             FlagFeatureContract(
                 "clipboard_custom_character_limit",
@@ -837,14 +855,6 @@ class GboardPortProductCatalogContractTest {
                 FEATURE_ROOT + "featureflags/GboardKeyShapeSelectionFeatureMarkerPatch.kt",
             ),
             FlagFeatureContract(
-                "quick_insert",
-                GboardFlagFamilyFeature.QUICK_INSERT,
-                gboardQuickInsertFlagValuePatch,
-                "gboardQuickInsertFlagValuePatch",
-                FEATURE_ROOT + "quickinsert/GboardQuickInsertFlagValuePatch.kt",
-                FEATURE_ROOT + "quickinsert/GboardQuickInsertFeatureMarkerPatch.kt",
-            ),
-            FlagFeatureContract(
                 "use_bluetooth_microphone",
                 GboardFlagFamilyFeature.USE_BLUETOOTH_MICROPHONE,
                 gboardBluetoothMicrophoneFlagValuePatch,
@@ -876,19 +886,20 @@ class GboardPortProductCatalogContractTest {
                 FEATURE_ROOT + "spacebarlogo/GboardSpacebarLogoSoftKeyPatch.kt",
             ),
             SoftKeyFeatureContract(
+                "hide_long_press_accents",
+                GboardSoftKeyFamilyFeature.HIDE_LONG_PRESS_ACCENTS,
+                gboardHideLongPressAccentsSoftKeyPatch,
+                "gboardHideLongPressAccentsSoftKeyPatch",
+                FEATURE_ROOT +
+                    "hidelongpressaccents/GboardHideLongPressAccentsSoftKeyPatch.kt",
+            ),
+            SoftKeyFeatureContract(
                 "long_press_editing_shortcuts",
                 GboardSoftKeyFamilyFeature.LONG_PRESS_QUICK_ACTIONS,
                 gboardLongPressQuickActionsSoftKeyPatch,
                 "gboardLongPressQuickActionsSoftKeyPatch",
                 FEATURE_ROOT +
                     "longpressquickactions/GboardLongPressQuickActionsSoftKeyPatch.kt",
-            ),
-            SoftKeyFeatureContract(
-                "swipeable_custom_top_row",
-                GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
-                gboardTopRowSwipeSoftKeyPatch,
-                "gboardTopRowSwipeSoftKeyPatch",
-                FEATURE_ROOT + "toprowswipe/GboardTopRowSwipeSoftKeyPatch.kt",
             ),
             SoftKeyFeatureContract(
                 "zhuyin_bottom_row_key_sizes",

@@ -94,11 +94,11 @@ public final class GboardSettingsGroupingTest {
 
         assertInOrder(registrySource,
                 "new GboardAiVoiceSettingsGroupFeature(context)",
+                "new GboardLanguageModelSettingsFeature(context)",
                 "new GboardKeyboardToolsSettingsGroupFeature(context)",
                 "new GboardKeyboardLayoutSettingsGroupFeature(context)",
                 "new GboardClipboardSettingsFeature()",
-                "new GboardSettingsHomepageSettingsFeature()",
-                "new GboardDeveloperOptionsSettingsFeature(context)");
+                "new GboardMoreSettingsGroupFeature(context)");
         assertInOrder(aiVoiceGroupSource.substring(aiVoiceGroupSource.indexOf("Arrays.asList(")),
                 "new GboardAiWritingToolsSettingsFeature(context)",
                 "new GboardAdvancedVoiceSettingsFeature(context)",
@@ -109,7 +109,6 @@ public final class GboardSettingsGroupingTest {
                 "new GboardLongPressQuickActionsSettingsFeature(context)",
                 "new GboardCursorTrackpadSettingsFeature(context)",
                 "new GboardOcrSettingsFeature(context)",
-                "new GboardQuickInsertSettingsFeature(context)",
                 "new GboardFloatingWebSearchSettingsFeature(context)",
                 "new GboardCalculatorSettingsFeature(context)",
                 "new GboardSwipeDismissSettingsFeature(context)");
@@ -121,14 +120,20 @@ public final class GboardSettingsGroupingTest {
                 "new GboardEnglishUppercaseToggleSettingsFeature(context)",
                 "new GboardZhuyinBottomRowWeightSettingsFeature(context)",
                 "new GboardSymbolFooterOrderSettingsFeature(context)",
-                "new GboardEmojiSizeSettingsFeature(context)",
-                "new GboardAccessPointsMenuSettingsFeature(context)",
                 "new GboardSplitKeyboardSettingsFeature(context)",
                 "new GboardAccessibilityLayoutSettingsFeature(context)",
                 "new GboardRoundedKeyboardSettingsFeature(context)",
                 "new GboardAmoledThemeSettingsFeature(context)",
                 "new GboardAccessPointCountSettingsFeature(context)");
         Assert.assertFalse(registrySource.contains("GboardKeyboardSettingsGroupFeature"));
+        String more = readSource("src/main/java/dev/jason/gboardpatches/extension/settings/GboardMoreSettingsGroupFeature.java");
+        assertInOrder(more, "new GboardLanFtpSettingsFeature(context)",
+                "new GboardSettingsHomepageSettingsFeature()",
+                "new GboardBackupRestoreSettingsFeature(context)",
+                "new GboardDeveloperOptionsSettingsFeature(context)");
+        Assert.assertFalse(registrySource.contains("new GboardLanFtpSettingsFeature"));
+        Assert.assertFalse(registrySource.contains("new GboardSettingsHomepageSettingsFeature"));
+
     }
 
     @Test
@@ -146,7 +151,7 @@ public final class GboardSettingsGroupingTest {
         Assert.assertTrue(availabilitySource.contains("FEATURE_FLOW_MODE_ANIMATION"));
         Assert.assertTrue(availabilitySource.contains(
                 "dev.jason.gboardpatches.feature.flow_mode_animation"));
-        Assert.assertTrue(availabilitySource.contains(
+        Assert.assertFalse(availabilitySource.contains(
                 "dev.jason.gboardpatches.feature.quick_insert"));
         Assert.assertTrue(availabilitySource.contains("FEATURE_ACCESS_POINT_COUNT"));
         Assert.assertTrue(availabilitySource.contains(

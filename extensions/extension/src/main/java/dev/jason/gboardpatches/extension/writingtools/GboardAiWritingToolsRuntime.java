@@ -47,7 +47,7 @@ public final class GboardAiWritingToolsRuntime {
             "202504090000_writing_tools_config";
 
     private static final String TAG = "GboardPatches";
-    private static final String LOG_PREFIX = "[gboard-writing-tools-18.0.3] ";
+    private static final String LOG_PREFIX = "[gboard-writing-tools] ";
     private static final String[] FORCED_SIGNAL_TARGET_SPECS = new String[]{
             "gvu#a",
             "lvi#b",
@@ -62,6 +62,8 @@ public final class GboardAiWritingToolsRuntime {
     private static final AtomicInteger SIGNAL_LOG_COUNT = new AtomicInteger(0);
     private static final AtomicInteger SIGNAL_FAILURE_LOG_COUNT = new AtomicInteger(0);
     private static final AtomicInteger SETTINGS_REMOVAL_LOG_COUNT = new AtomicInteger(0);
+    private static final AtomicInteger ENTRANCE_LOG_COUNT = new AtomicInteger(0);
+    private static final AtomicInteger ENTRANCE_FAILURE_LOG_COUNT = new AtomicInteger(0);
     private static final ThreadLocal<Integer> SETTINGS_CONTROLLER_SCOPE_DEPTH =
             new ThreadLocal<Integer>();
 
@@ -72,13 +74,15 @@ public final class GboardAiWritingToolsRuntime {
 
     public static Object applyOverriddenFlagValue(Object receiver, Object originalResult) {
         try {
+            if (receiver == null) return originalResult;
+            String flagName = readFlagName(receiver);
+            if (!isOverrideCandidate(flagName, originalResult)) return originalResult;
             Context context = resolveContext();
-            if (context == null || receiver == null) {
+            if (context == null) {
                 return originalResult;
             }
             GboardAiWritingToolsSettings.Snapshot settings =
                     GboardAiWritingToolsSettings.snapshot(context);
-            String flagName = readFlagName(receiver);
             Object enforced = computeOverrideValue(
                     flagName,
                     originalResult,
@@ -98,6 +102,37 @@ public final class GboardAiWritingToolsRuntime {
             logLimited(FLAG_FAILURE_LOG_COUNT,
                     "failed to apply flag override", throwable);
             return originalResult;
+        }
+    }
+
+    /**
+     * Result of the GenAI handler-type reader. Maps "no handler started" to the proofread
+     * handler only while AI Writing Tools is enabled with the Gboard server backend, so the
+     * toolbar entrance can load; every other result is returned unchanged.
+     */
+    public static int applyEntranceHandlerType(int stockType) {
+        if (stockType != GboardAiWritingToolsEntrancePolicy.HANDLER_TYPE_NONE) {
+            return stockType;
+        }
+        try {
+            Context context = resolveContext();
+            if (context == null) {
+                return stockType;
+            }
+            GboardAiWritingToolsSettings.Snapshot settings =
+                    GboardAiWritingToolsSettings.snapshot(context);
+            int mapped = GboardAiWritingToolsEntrancePolicy.entranceHandlerType(
+                    stockType, settings.featureEnabled, settings.backendType);
+            if (mapped != stockType) {
+                logLimited(ENTRANCE_LOG_COUNT,
+                        "handler type " + stockType + " -> " + mapped
+                                + " (server backend, proofread entrance)");
+            }
+            return mapped;
+        } catch (Throwable throwable) {
+            logLimited(ENTRANCE_FAILURE_LOG_COUNT,
+                    "failed to apply entrance handler type", throwable);
+            return stockType;
         }
     }
 
@@ -144,17 +179,35 @@ public final class GboardAiWritingToolsRuntime {
             return originalResult;
         }
 
-        if (FLAG_CONFIG_PROOFREAD.equals(flagName)
+        if (isEnabledCapabilityFlag(flagName)) {
+            return Boolean.TRUE;
+        }
+        return originalResult;
+    }
+
+    private static boolean isOverrideCandidate(String flagName, Object result) {
+        if (result instanceof String) {
+            return isServerModelConfiguration(flagName)
+                    || FLAG_MODELESS_SMART_EDIT_REGEX_VERSION.equals(flagName)
+                    || FLAG_WRITING_HELPER_SUPPORTED_LANGUAGE_TAGS.equals(flagName)
+                    || FLAG_LLM_PC_SUPPORTED_LANGUAGE_TAGS.equals(flagName);
+        }
+        if (result instanceof Long) return FLAG_BACKEND_TYPE.equals(flagName);
+        return result instanceof Boolean && (isEnabledCapabilityFlag(flagName)
+                || FLAG_HYBRID.equals(flagName)
+                || FLAG_ON_DEVICE_PROOFREAD.equals(flagName)
+                || FLAG_ENABLE_WRITING_TOOLS_VOICE_COMMANDS.equals(flagName));
+    }
+
+    private static boolean isEnabledCapabilityFlag(String flagName) {
+        return FLAG_CONFIG_PROOFREAD.equals(flagName)
                 || FLAG_WRITING_TOOLS.equals(flagName)
                 || FLAG_ENABLE_WRITING_TOOLS_COOPERATIVE_MODE.equals(flagName)
                 || FLAG_WRITING_HELPER_ON_SELECTED_TEXT.equals(flagName)
                 || FLAG_WRITING_HELPER_ENABLE_TEXT_STYLIZATION_INTERNAL.equals(flagName)
                 || FLAG_WRITING_HELPER.equals(flagName)
                 || FLAG_ENABLE_WRITING_TOOLS_FOR_MINORS.equals(flagName)
-                || FLAG_ENABLE_MODELESS_SMART_EDIT.equals(flagName)) {
-            return Boolean.TRUE;
-        }
-        return originalResult;
+                || FLAG_ENABLE_MODELESS_SMART_EDIT.equals(flagName);
     }
 
     private static boolean isServerModelConfiguration(String flagName) {

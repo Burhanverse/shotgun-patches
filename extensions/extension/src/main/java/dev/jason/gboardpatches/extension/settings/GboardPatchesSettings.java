@@ -14,17 +14,54 @@ public final class GboardPatchesSettings {
     public static final String DEFAULT_SETTINGS_UI_LANGUAGE =
             GboardSettingsLocaleManager.LANGUAGE_SYSTEM;
 
+    /** Opens the settings store. The default is this app's own private preferences. */
+    public interface Storage {
+        SharedPreferences preferences(Context context);
+    }
+
+    private static volatile Storage storage = GboardPatchesSettings::appPreferences;
+
     private GboardPatchesSettings() {
+    }
+
+    /** Replaces where settings are read from and written to; {@code null} restores the default. */
+    public static void setStorage(Storage replacement) {
+        storage = replacement != null ? replacement : GboardPatchesSettings::appPreferences;
     }
 
     /** Strict legacy/settings-UI access. Runtime features should use readRuntimeSetting(). */
     public static SharedPreferences preferences(Context context) {
+        SharedPreferences preferences = storage.preferences(context);
+        if (preferences == null) {
+            throw new IllegalStateException("Gboard patch settings are unavailable.");
+        }
+        return preferences;
+    }
+
+    private static SharedPreferences appPreferences(Context context) {
         Context applicationContext = context == null ? null : context.getApplicationContext();
         Context lookupContext = applicationContext != null ? applicationContext : context;
         if (lookupContext == null) {
             throw new IllegalStateException("Context required for Gboard patch settings.");
         }
         return lookupContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
+    }
+
+    public static Boolean readKeypressHapticsEnabled(Context context) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            return preferences == null ? null : dev.jason.gboardpatches.extension.keypresshaptics
+                    .GboardKeypressHapticsSettings.readEnabled(preferences);
+        } catch (Throwable unavailable) { return null; }
+    }
+
+    public static boolean writeKeypressHapticsEnabled(Context context, boolean enabled) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            return preferences != null && preferences.edit().putBoolean(
+                    dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                            .PREF_KEY_ENABLED, enabled).commit();
+        } catch (Throwable unavailable) { return false; }
     }
 
     public static void ensureDefaults(Context context) {

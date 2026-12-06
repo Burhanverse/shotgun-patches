@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.util.Log;
 
 public final class GboardPatchesFeatureAvailability {
+    public static final String FEATURE_KEYPRESS_HAPTICS =
+            "dev.jason.gboardpatches.feature.keypress_haptics";
     public static final String FEATURE_EDITING_ACCESS_POINTS =
             "dev.jason.gboardpatches.feature.editing_access_points";
     public static final String FEATURE_CLIPBOARD_ENHANCEMENTS =
@@ -55,12 +57,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.ocr_scan_text";
     public static final String FEATURE_MANUAL_INCOGNITO =
             "dev.jason.gboardpatches.feature.manual_incognito";
-    public static final String FEATURE_EMOJI_SIZE =
-            "dev.jason.gboardpatches.feature.emoji_size";
     public static final String FEATURE_CURSOR_TRACKPAD =
             "dev.jason.gboardpatches.feature.cursor_trackpad";
-    public static final String FEATURE_ACCESS_POINTS_MENU_STYLE =
-            "dev.jason.gboardpatches.feature.access_points_menu_style";
     public static final String FEATURE_SPLIT_KEYBOARD =
             "dev.jason.gboardpatches.feature.split_keyboard";
     public static final String FEATURE_ACCESSIBILITY_LAYOUT =
@@ -75,8 +73,6 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.close_proactive_suggestions";
     public static final String FEATURE_FLOW_MODE_ANIMATION =
             "dev.jason.gboardpatches.feature.flow_mode_animation";
-    public static final String FEATURE_QUICK_INSERT =
-            "dev.jason.gboardpatches.feature.quick_insert";
     public static final String FEATURE_ACCESS_POINT_COUNT =
             "dev.jason.gboardpatches.feature.access_point_count";
     public static final String FEATURE_FLOATING_WEB_SEARCH =
@@ -93,6 +89,14 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.frosted_glass";
     public static final String FEATURE_SWIPE_DISMISS =
             "dev.jason.gboardpatches.feature.swipe_dismiss";
+    public static final String FEATURE_SHIFT_FORWARD_DELETE =
+            "dev.jason.gboardpatches.feature.shift_forward_delete";
+    public static final String FEATURE_SECOND_TOOLBAR =
+            "dev.jason.gboardpatches.feature.second_toolbar";
+    public static final String FEATURE_HIDE_LONG_PRESS_ACCENTS =
+            "dev.jason.gboardpatches.feature.hide_long_press_accents";
+
+    public static final String FEATURE_LANGUAGE_MODELS = "dev.jason.gboardpatches.feature.language_models";
 
     private static final String TAG = "GboardPatches";
 

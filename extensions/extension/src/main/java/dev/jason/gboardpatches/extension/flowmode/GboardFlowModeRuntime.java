@@ -48,7 +48,7 @@ public final class GboardFlowModeRuntime {
 
         ReflectionHandles(ClassLoader classLoader) {
             Field ctxField = null;
-            for (String className : new String[]{"qil", "pvf"}) {
+            for (String className : new String[]{"qmd", "qil", "pvf"}) {
                 try {
                     Class<?> dispatcherClass = Class.forName(className, false, classLoader);
                     for (Field field : dispatcherClass.getDeclaredFields()) {
@@ -66,7 +66,7 @@ public final class GboardFlowModeRuntime {
 
             Field codeField = null;
             Field payloadField = null;
-            for (String className : new String[]{"qbc", "pnu"}) {
+            for (String className : new String[]{"qey", "qbc", "pnu"}) {
                 try {
                     Class<?> actionEntryClass = Class.forName(className, false, classLoader);
                     try {

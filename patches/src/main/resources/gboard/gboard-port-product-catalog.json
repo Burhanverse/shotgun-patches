@@ -1,7 +1,7 @@
 {
   "$schema": "gboard-port-product-catalog.schema.json",
   "format": "gboard-port-product-catalog.v1",
-  "catalog_version": "1.17.0",
+  "catalog_version": "1.26.0",
   "composition": {
     "selected_only_call_chain": true,
     "runtime_feature_mask": false
@@ -63,6 +63,11 @@
     "clipboard_recent_header": "field",
     "clipboard_recycler_manager": "field",
     "clipboard_refresh": "method",
+    "clipboard_select_all_close": "method",
+    "clipboard_select_all_data": "method",
+    "clipboard_select_all_reset": "method",
+    "clipboard_select_all_state": "method",
+    "clipboard_select_all_touch": "method",
     "clipboard_set_span": "method",
     "clipboard_span_count": "field",
     "clipboard_special_header": "field",
@@ -121,6 +126,13 @@
     "flag_name_field": "field",
     "frosted_configure": "method",
     "frosted_hidden": "method",
+    "frosted_nav_apply": "method",
+    "frosted_nav_body": "field",
+    "frosted_nav_color": "field",
+    "frosted_nav_divider": "field",
+    "frosted_nav_header": "field",
+    "frosted_nav_light": "field",
+    "frosted_nav_params_constructor": "method",
     "frosted_shown": "method",
     "gesture_dispatch": "method",
     "gesture_dispatcher_type": "type",
@@ -133,6 +145,32 @@
     "keyboard_definition_type": "type",
     "keyboard_extension_manager": "method",
     "keyboard_provider_request": "method",
+    "language_models_baked_getter": "method",
+    "language_models_decoder_add_engine": "method",
+    "language_models_decoder_dump": "method",
+    "language_models_decoder_load": "method",
+    "language_models_decoder_remove_engine": "method",
+    "language_models_decoder_reset": "method",
+    "language_models_decoder_unload": "method",
+    "language_models_descriptor": "field",
+    "language_models_engine_model_file": "field",
+    "language_models_engine_model_version": "field",
+    "language_models_engine_models": "field",
+    "language_models_engine_type": "field",
+    "language_models_hmm_enroll": "method",
+    "language_models_hmm_pack": "field",
+    "language_models_hmm_provider": "field",
+    "language_models_hmm_version": "field",
+    "language_models_model_country": "field",
+    "language_models_model_file": "field",
+    "language_models_model_language": "field",
+    "language_models_model_type": "field",
+    "language_models_model_version": "field",
+    "language_models_nwp_manager_factory": "method",
+    "language_models_nwp_open": "method",
+    "language_models_pack_metadata": "method",
+    "language_models_pack_parent": "method",
+    "language_models_parent_version": "method",
     "latin_globe_factory": "method",
     "latin_globe_interval_field": "field",
     "long_press_quick_actions_input_event": "method",
@@ -143,12 +181,6 @@
     "manual_incognito_start": "method",
     "manual_incognito_start_view": "method",
     "manual_incognito_voice": "method",
-    "menu_body_provider_select": "method",
-    "menu_controller_bind": "method",
-    "menu_controller_open": "method",
-    "menu_drag_inflate": "method",
-    "menu_drag_setup": "method",
-    "menu_native_view": "method",
     "ocr_config_availability": "method",
     "ocr_config_label": "method",
     "ocr_config_language_hint": "method",
@@ -189,6 +221,7 @@
     "soft_key_metadata_type": "type",
     "soft_key_view_type": "type",
     "split_access_point_name": "field",
+    "split_device_eligibility": "method",
     "split_eligibility": "method",
     "split_mode_attach": "method",
     "split_mode_current": "method",
@@ -198,6 +231,7 @@
     "split_mode_transition": "method",
     "split_order": "method",
     "split_state": "method",
+    "split_width_eligibility": "method",
     "swipe_dismiss_header_dispatch": "method",
     "symbol_footer_corpus": "method",
     "voice_eligibility_constructor": "method",
@@ -253,62 +287,6 @@
       ]
     },
     {
-      "feature_id": "access_points_menu_style",
-      "public_patch_name": "Access Points menu style",
-      "feature_marker": "dev.jason.gboardpatches.feature.access_points_menu_style",
-      "target_family_ids": [
-        "accesspointsmenu",
-        "flag.reader"
-      ],
-      "migration_scope": "version-sensitive",
-      "consumer_files": [
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/accesspointsmenu/GboardAccessPointsMenuFeatureMarkerPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/accesspointsmenu/GboardAccessPointsMenuFlagValuePatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/accesspointsmenu/GboardAccessPointsMenuPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
-      ],
-      "contributions": [
-        {
-          "contribution_id": "access_points_menu_style.flag",
-          "anchor_family_id": "flag_bool_getter",
-          "phase": "after_stock_result",
-          "order": 100,
-          "required_bindings": [
-            "flag_bool_getter",
-            "flag_name_field"
-          ],
-          "runtime_calls": [
-            "ACCESS_POINTS_MENU_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE"
-          ]
-        },
-        {
-          "contribution_id": "access_points_menu_style.bytecode",
-          "anchor_family_id": "dedicated_bytecode",
-          "phase": "dedicated",
-          "order": 100,
-          "required_bindings": [
-            "menu_body_provider_select",
-            "menu_controller_bind",
-            "menu_controller_open",
-            "menu_drag_inflate",
-            "menu_drag_setup",
-            "menu_native_view"
-          ],
-          "runtime_calls": [
-            "ACCESS_POINTS_MENU_RUNTIME_SELECT_BODY",
-            "ACCESS_POINTS_MENU_RUNTIME_SELECT_KEYBOARD_LAYOUT",
-            "ACCESS_POINTS_MENU_RUNTIME_WANTS_LEGACY",
-            "ACCESS_POINTS_MENU_RUNTIME_DRAG_SCALE",
-            "ACCESS_POINTS_MENU_RUNTIME_DRAG_MODE",
-            "ACCESS_POINTS_MENU_RUNTIME_PREPARE_DRAG",
-            "ACCESS_POINTS_MENU_RUNTIME_ROLLBACK_DRAG",
-            "ACCESS_POINTS_MENU_RUNTIME_COMPLETE_DRAG"
-          ]
-        }
-      ]
-    },
-    {
       "feature_id": "add_gboard_signature_bypass",
       "public_patch_name": "Add Gboard Signature Bypass",
       "feature_marker": null,
@@ -348,6 +326,8 @@
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoiceFlagValuePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoicePatchSupport.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardAdvancedVoiceZhTwPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/advancedvoice/GboardS3AirplaneModePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/rambler/GboardRamblerAutoStopPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/rambler/GboardRamblerOfficialSelectorPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
@@ -394,7 +374,10 @@
             "ADVANCED_VOICE_RUNTIME_SHOULD_CHECK_NATIVE",
             "ADVANCED_VOICE_RUNTIME_CLAIM_MDD",
             "ADVANCED_VOICE_RUNTIME_RESET_MDD",
-            "ADVANCED_VOICE_RUNTIME_FORMATTER_GATE"
+            "ADVANCED_VOICE_RUNTIME_FORMATTER_GATE",
+            "RAMBLER_AUTO_STOP_RUNTIME_ON_SESSION_START",
+            "RAMBLER_AUTO_STOP_RUNTIME_ON_SPEECH_LEVEL",
+            "S3_AIRPLANE_MODE_POLICY_SHOULD_OVERRIDE"
           ]
         }
       ]
@@ -409,6 +392,7 @@
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsEntrancePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsFlagValuePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/writingtools/GboardAiWritingToolsPatchConstants.kt",
@@ -441,6 +425,16 @@
           "runtime_calls": [
             "AI_WRITING_TOOLS_RUNTIME_NOTE_OFFICIAL_PREFERENCE"
           ]
+        },
+        {
+          "contribution_id": "ai_writing_tools.entrance",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 300,
+          "required_bindings": [],
+          "runtime_calls": [
+            "AI_WRITING_TOOLS_RUNTIME_APPLY_ENTRANCE_HANDLER_TYPE"
+          ]
         }
       ]
     },
@@ -448,7 +442,9 @@
       "feature_id": "amoled_monet",
       "public_patch_name": "AMOLED Monet Keys",
       "feature_marker": "dev.jason.gboardpatches.feature.amoled_monet",
-      "target_family_ids": ["theme"],
+      "target_family_ids": [
+        "theme"
+      ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/theme/GboardAmoledMonetFeatureMarkerPatch.kt",
@@ -458,14 +454,28 @@
         "amoled_theme"
       ],
       "contributions": [
-        { "contribution_id": "amoled_monet.key_tint", "anchor_family_id": "dedicated_bytecode", "phase": "dedicated", "order": 1821, "required_bindings": ["amoled_theme_color_token_constructor"], "runtime_calls": ["AMOLED_THEME_RUNTIME_ADJUST_COLOR", "AMOLED_THEME_RUNTIME_BLEND_TEXT_COLOR"] }
+        {
+          "contribution_id": "amoled_monet.key_tint",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1821,
+          "required_bindings": [
+            "amoled_theme_color_token_constructor"
+          ],
+          "runtime_calls": [
+            "AMOLED_THEME_RUNTIME_ADJUST_COLOR",
+            "AMOLED_THEME_RUNTIME_BLEND_TEXT_COLOR"
+          ]
+        }
       ]
     },
     {
       "feature_id": "amoled_theme",
       "public_patch_name": "AMOLED Pure Black Theme",
       "feature_marker": "dev.jason.gboardpatches.feature.amoled_theme",
-      "target_family_ids": ["theme"],
+      "target_family_ids": [
+        "theme"
+      ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/theme/GboardAmoledThemeBytecodePatch.kt",
@@ -473,19 +483,34 @@
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
       ],
       "contributions": [
-        { "contribution_id": "amoled_theme.color_token", "anchor_family_id": "dedicated_bytecode", "phase": "dedicated", "order": 1820, "required_bindings": ["amoled_theme_color_token_constructor"], "runtime_calls": ["AMOLED_THEME_RUNTIME_IS_ACTIVE"] }
+        {
+          "contribution_id": "amoled_theme.color_token",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1820,
+          "required_bindings": [
+            "amoled_theme_color_token_constructor"
+          ],
+          "runtime_calls": [
+            "AMOLED_THEME_RUNTIME_IS_ACTIVE"
+          ]
+        }
       ]
     },
     {
       "feature_id": "backup_restore",
       "public_patch_name": "Backup & Restore",
       "feature_marker": "dev.jason.gboardpatches.feature.backup_restore",
-      "target_family_ids": [],
-      "migration_scope": "version-neutral-extension",
+      "target_family_ids": [
+        "flag.reader"
+      ],
+      "migration_scope": "version-sensitive",
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/backuprestore/GboardBackupRestoreFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/backuprestore/GboardBackupRestoreManifestPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/backuprestore/GboardDataBackupFlagValuePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
       ],
       "contributions": [
         {
@@ -495,36 +520,18 @@
           "order": 100,
           "required_bindings": [],
           "runtime_calls": []
-        }
-      ]
-    },
-    {
-      "feature_id": "change_emoji_size",
-      "public_patch_name": "Change emoji size",
-      "feature_marker": "dev.jason.gboardpatches.feature.emoji_size",
-      "target_family_ids": [
-        "emojisize",
-        "flag.reader"
-      ],
-      "migration_scope": "version-sensitive",
-      "consumer_files": [
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/emojisize/GboardEmojiSizeFeatureMarkerPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/emojisize/GboardEmojiSizeFlagValuePatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
-      ],
-      "contributions": [
+        },
         {
-          "contribution_id": "change_emoji_size.flag",
+          "contribution_id": "backup_restore.flag",
           "anchor_family_id": "flag_bool_getter",
           "phase": "after_stock_result",
-          "order": 400,
+          "order": 1500,
           "required_bindings": [
             "flag_bool_getter",
             "flag_name_field"
           ],
           "runtime_calls": [
-            "EMOJI_SIZE_RUNTIME_APPLY_OVERRIDDEN_FLAG_VALUE"
+            "GBOARD_DATA_BACKUP_RUNTIME_APPLY_FLAG_VALUE"
           ]
         }
       ]
@@ -576,6 +583,7 @@
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardPatchOptions.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardPatchValidation.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardPrunePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardSelectAllPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
       ],
       "contributions": [
@@ -625,6 +633,11 @@
             "clipboard_recent_header",
             "clipboard_recycler_manager",
             "clipboard_refresh",
+            "clipboard_select_all_close",
+            "clipboard_select_all_data",
+            "clipboard_select_all_reset",
+            "clipboard_select_all_state",
+            "clipboard_select_all_touch",
             "clipboard_set_span",
             "clipboard_span_count",
             "clipboard_special_header",
@@ -640,7 +653,12 @@
             "CLIPBOARD_RUNTIME_BEFORE_ITEM_BIND",
             "CLIPBOARD_RUNTIME_HANDLE_CUSTOM_PRUNE",
             "CLIPBOARD_RUNTIME_MAYBE_BUILD_LOADER_RESULT",
-            "CLIPBOARD_RUNTIME_RESOLVE_COLUMN_COUNT"
+            "CLIPBOARD_RUNTIME_RESOLVE_COLUMN_COUNT",
+            "CLIPBOARD_SELECT_ALL_AFTER_DATA",
+            "CLIPBOARD_SELECT_ALL_AFTER_OPEN",
+            "CLIPBOARD_SELECT_ALL_AFTER_STATE",
+            "CLIPBOARD_SELECT_ALL_BEFORE_OPEN_OR_CLOSE",
+            "CLIPBOARD_SELECT_ALL_INTERCEPT_TOUCH"
           ]
         }
       ]
@@ -898,6 +916,36 @@
       ]
     },
     {
+      "feature_id": "emoji_kitchen_browse",
+      "public_patch_name": "Emoji Kitchen Browse",
+      "feature_marker": "dev.jason.gboardpatches.feature.emoji_kitchen_browse",
+      "target_family_ids": [
+        "flag.reader"
+      ],
+      "migration_scope": "version-sensitive",
+      "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/emojikitchenbrowse/GboardEmojiKitchenBrowseFeatureMarkerPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/emojikitchenbrowse/GboardEmojiKitchenBrowseFlagValuePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
+      ],
+      "contributions": [
+        {
+          "contribution_id": "emoji_kitchen_browse.flag",
+          "anchor_family_id": "flag_bool_getter",
+          "phase": "after_stock_result",
+          "order": 1600,
+          "required_bindings": [
+            "flag_bool_getter",
+            "flag_name_field"
+          ],
+          "runtime_calls": [
+            "EMOJI_KITCHEN_BROWSE_RUNTIME_APPLY_FLAG_VALUE"
+          ]
+        }
+      ]
+    },
+    {
       "feature_id": "emojis_stickers_gifs_tab_order",
       "public_patch_name": "Emojis, stickers & GIFs Tab Order",
       "feature_marker": "dev.jason.gboardpatches.feature.symbol_footer_order",
@@ -1104,6 +1152,7 @@
       "migration_scope": "version-sensitive",
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardAccessPointPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardEligibilityPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardModePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/splitkeyboard/GboardSplitKeyboardTargets.kt",
@@ -1117,6 +1166,7 @@
           "order": 1100,
           "required_bindings": [
             "split_access_point_name",
+            "split_device_eligibility",
             "split_eligibility",
             "split_mode_attach",
             "split_mode_current",
@@ -1125,11 +1175,14 @@
             "split_mode_restore",
             "split_mode_transition",
             "split_order",
-            "split_state"
+            "split_state",
+            "split_width_eligibility"
           ],
           "runtime_calls": [
             "SPLIT_KEYBOARD_RUNTIME_AFTER_MODE_ENVIRONMENT_CHANGED",
             "SPLIT_KEYBOARD_RUNTIME_APPLY_ACCESS_POINT_STATE",
+            "SPLIT_KEYBOARD_RUNTIME_APPLY_DEVICE_ELIGIBILITY",
+            "SPLIT_KEYBOARD_RUNTIME_APPLY_WIDTH_ELIGIBILITY",
             "SPLIT_KEYBOARD_RUNTIME_INCLUDE_ACCESS_POINT_IN_ORDER",
             "SPLIT_KEYBOARD_RUNTIME_INTERCEPT_SPLIT_ACTION"
           ]
@@ -1225,7 +1278,9 @@
       "feature_id": "flow_mode_animation",
       "public_patch_name": "Hyperspeed Typing Animation",
       "feature_marker": "dev.jason.gboardpatches.feature.flow_mode_animation",
-      "target_family_ids": ["gesture.dispatch"],
+      "target_family_ids": [
+        "gesture.dispatch"
+      ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/flowmode/GboardFlowModeFeatureMarkerPatch.kt",
@@ -1234,7 +1289,21 @@
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardGestureFamilyComposer.kt"
       ],
       "contributions": [
-        { "contribution_id": "flow_mode_animation.gesture", "anchor_family_id": "gesture_dispatch", "phase": "before_stock", "order": 450, "required_bindings": ["gesture_dispatch", "gesture_dispatcher_type", "gesture_stock_delegate_field", "gesture_stock_dispatch"], "runtime_calls": ["FLOW_MODE_RUNTIME_ON_GESTURE_DISPATCH"] }
+        {
+          "contribution_id": "flow_mode_animation.gesture",
+          "anchor_family_id": "gesture_dispatch",
+          "phase": "before_stock",
+          "order": 450,
+          "required_bindings": [
+            "gesture_dispatch",
+            "gesture_dispatcher_type",
+            "gesture_stock_delegate_field",
+            "gesture_stock_dispatch"
+          ],
+          "runtime_calls": [
+            "FLOW_MODE_RUNTIME_ON_GESTURE_DISPATCH"
+          ]
+        }
       ]
     },
     {
@@ -1259,12 +1328,21 @@
           "required_bindings": [
             "frosted_configure",
             "frosted_hidden",
+            "frosted_nav_apply",
+            "frosted_nav_body",
+            "frosted_nav_color",
+            "frosted_nav_divider",
+            "frosted_nav_header",
+            "frosted_nav_light",
+            "frosted_nav_params_constructor",
             "frosted_shown"
           ],
           "runtime_calls": [
             "FROSTED_GLASS_RUNTIME_ON_INPUT_VIEW_STARTED",
             "FROSTED_GLASS_RUNTIME_AFTER_CONFIGURE_WINDOW",
-            "FROSTED_GLASS_RUNTIME_ON_INPUT_WINDOW_HIDDEN"
+            "FROSTED_GLASS_RUNTIME_ON_INPUT_WINDOW_HIDDEN",
+            "FROSTED_GLASS_RUNTIME_ON_APPLY_NAV_BAR_ENTRY",
+            "FROSTED_GLASS_RUNTIME_ON_APPLY_NAV_BAR_EXIT"
           ]
         }
       ]
@@ -1341,6 +1419,37 @@
           ],
           "runtime_calls": [
             "GRAMMAR_CHECKER_RUNTIME_APPLY_FLAG_VALUE"
+          ]
+        }
+      ]
+    },
+    {
+      "feature_id": "hide_long_press_accents",
+      "public_patch_name": "Hide Long-Press Accents",
+      "feature_marker": "dev.jason.gboardpatches.feature.hide_long_press_accents",
+      "target_family_ids": [
+        "hidelongpressaccents",
+        "softkey.bind"
+      ],
+      "migration_scope": "version-sensitive",
+      "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/hidelongpressaccents/GboardHideLongPressAccentsFeatureMarkerPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/hidelongpressaccents/GboardHideLongPressAccentsSoftKeyPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardSoftKeyFamilyComposer.kt"
+      ],
+      "contributions": [
+        {
+          "contribution_id": "hide_long_press_accents.soft_key",
+          "anchor_family_id": "soft_key_bind",
+          "phase": "before_stock",
+          "order": 250,
+          "required_bindings": [
+            "soft_key_bind",
+            "soft_key_metadata_type"
+          ],
+          "runtime_calls": [
+            "HIDE_LONG_PRESS_ACCENTS_RUNTIME_MAYBE_PATCH_METADATA"
           ]
         }
       ]
@@ -1459,6 +1568,36 @@
       ]
     },
     {
+      "feature_id": "keypress_haptics",
+      "public_patch_name": "Keypress Vibration Intensity Control",
+      "feature_marker": "dev.jason.gboardpatches.feature.keypress_haptics",
+      "target_family_ids": [
+        "flag.reader"
+      ],
+      "migration_scope": "version-sensitive",
+      "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/keypresshaptics/GboardKeypressHapticsFeatureMarkerPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/keypresshaptics/GboardKeypressHapticsFlagValuePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
+      ],
+      "contributions": [
+        {
+          "contribution_id": "keypress_haptics.flag",
+          "anchor_family_id": "flag_bool_getter",
+          "phase": "after_stock_result",
+          "order": 1400,
+          "required_bindings": [
+            "flag_bool_getter",
+            "flag_name_field"
+          ],
+          "runtime_calls": [
+            "KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE"
+          ]
+        }
+      ]
+    },
+    {
       "feature_id": "lan_ftp_server",
       "public_patch_name": "FTP Server",
       "feature_marker": "dev.jason.gboardpatches.feature.lan_ftp_server",
@@ -1479,6 +1618,103 @@
           "order": 300,
           "required_bindings": [],
           "runtime_calls": []
+        }
+      ]
+    },
+    {
+      "feature_id": "language_model_versions",
+      "public_patch_name": "Dictionaries & Predictions",
+      "feature_marker": "dev.jason.gboardpatches.feature.language_models",
+      "target_family_ids": [
+        "flag.reader",
+        "language.models"
+      ],
+      "migration_scope": "version-sensitive",
+      "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/languagemodels/GboardLanguageModelFeatureMarkerPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/languagemodels/GboardLanguageModelFlagValuePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/languagemodels/GboardLanguageModelNativePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/languagemodels/GboardLanguageModelResourcesPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/languagemodels/GboardLanguageModelTargets.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
+      ],
+      "contributions": [
+        {
+          "contribution_id": "language_model_versions.flag",
+          "anchor_family_id": "flag_bool_getter",
+          "phase": "after_stock_result",
+          "order": 5,
+          "required_bindings": [
+            "flag_bool_getter",
+            "flag_name_field",
+            "language_models_baked_getter"
+          ],
+          "runtime_calls": [
+            "LANGUAGE_MODELS_RUNTIME_APPLY_FLAG_VALUE"
+          ]
+        },
+        {
+          "contribution_id": "language_model_versions.cache",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1800,
+          "required_bindings": [
+            "language_models_nwp_manager_factory",
+            "language_models_nwp_open",
+            "language_models_pack_metadata",
+            "language_models_pack_parent",
+            "language_models_parent_version"
+          ],
+          "runtime_calls": [
+            "LANGUAGE_MODELS_RUNTIME_RESTRICT_NWP_CACHED_PACK"
+          ]
+        },
+        {
+          "contribution_id": "language_model_versions.hmm",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1801,
+          "required_bindings": [
+            "language_models_hmm_enroll",
+            "language_models_hmm_pack",
+            "language_models_hmm_provider",
+            "language_models_hmm_version"
+          ],
+          "runtime_calls": [
+            "LANGUAGE_MODELS_RUNTIME_AFTER_HMM_ENROLL"
+          ]
+        },
+        {
+          "contribution_id": "language_model_versions.decoder",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1802,
+          "required_bindings": [
+            "language_models_decoder_add_engine",
+            "language_models_decoder_dump",
+            "language_models_decoder_load",
+            "language_models_decoder_remove_engine",
+            "language_models_decoder_reset",
+            "language_models_decoder_unload",
+            "language_models_descriptor",
+            "language_models_engine_model_file",
+            "language_models_engine_model_version",
+            "language_models_engine_models",
+            "language_models_engine_type",
+            "language_models_model_country",
+            "language_models_model_file",
+            "language_models_model_language",
+            "language_models_model_type",
+            "language_models_model_version"
+          ],
+          "runtime_calls": [
+            "LANGUAGE_MODELS_RUNTIME_AFTER_LANGUAGE_MODEL_LOAD",
+            "LANGUAGE_MODELS_RUNTIME_AFTER_LANGUAGE_MODEL_UNLOAD",
+            "LANGUAGE_MODELS_RUNTIME_AFTER_ENGINE_ADDED",
+            "LANGUAGE_MODELS_RUNTIME_AFTER_ENGINE_REMOVED",
+            "LANGUAGE_MODELS_RUNTIME_BEFORE_DECODER_RESET"
+          ]
         }
       ]
     },
@@ -1617,37 +1853,6 @@
       ]
     },
     {
-      "feature_id": "quick_insert",
-      "public_patch_name": "Quick Insert",
-      "feature_marker": "dev.jason.gboardpatches.feature.quick_insert",
-      "target_family_ids": [
-        "flag.reader",
-        "quickinsert"
-      ],
-      "migration_scope": "version-sensitive",
-      "consumer_files": [
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/quickinsert/GboardQuickInsertFeatureMarkerPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/quickinsert/GboardQuickInsertFlagValuePatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardFlagFamilyComposer.kt"
-      ],
-      "contributions": [
-        {
-          "contribution_id": "quick_insert.flag",
-          "anchor_family_id": "flag_bool_getter",
-          "phase": "after_stock_result",
-          "order": 1200,
-          "required_bindings": [
-            "flag_bool_getter",
-            "flag_name_field"
-          ],
-          "runtime_calls": [
-            "QUICK_INSERT_RUNTIME_APPLY_FLAG_VALUE"
-          ]
-        }
-      ]
-    },
-    {
       "feature_id": "rounded_keyboard_panel",
       "public_patch_name": "Rounded Keyboard Panel",
       "feature_marker": "dev.jason.gboardpatches.feature.rounded_keyboard_panel",
@@ -1697,6 +1902,60 @@
       ]
     },
     {
+      "feature_id": "second_toolbar_row",
+      "public_patch_name": "Second Toolbar Row",
+      "feature_marker": "dev.jason.gboardpatches.feature.second_toolbar",
+      "target_family_ids": [
+        "accesspoint.1803",
+        "editingaccesspoints",
+        "secondtoolbar"
+      ],
+      "migration_scope": "version-sensitive",
+      "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/editingaccesspoints/GboardEditingAccessPointsTargets.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/secondtoolbar/GboardSecondToolbarFeatureMarkerPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/secondtoolbar/GboardSecondToolbarLifecyclePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/accesspoint/GboardAccessPointContributionsPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/accesspoint/GboardAccessPointContributionsTargets.kt"
+      ],
+      "contributions": [
+        {
+          "contribution_id": "second_toolbar_row.runtime",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1280,
+          "required_bindings": [
+            "ap_catalog_copy",
+            "ap_controller_order_field",
+            "ap_descriptor_action",
+            "ap_descriptor_actions",
+            "ap_descriptor_build",
+            "ap_descriptor_factory",
+            "ap_descriptor_icon",
+            "ap_descriptor_label",
+            "ap_descriptor_register",
+            "ap_descriptor_token",
+            "ap_master_catalog_set",
+            "editing_access_points_ap_controller",
+            "editing_access_points_ap_order_factory",
+            "editing_ap_ondestroy",
+            "editing_ap_onfinishinput",
+            "editing_ap_onfinishinputview",
+            "editing_ap_onstartinput",
+            "editing_ap_onstartinputview",
+            "editing_ap_onwindowhidden"
+          ],
+          "runtime_calls": [
+            "ACCESS_POINT_CONTRIBUTIONS_AFTER_CONTROLLER_CREATED",
+            "ACCESS_POINT_CONTRIBUTIONS_INCLUDE_ORDER_CATALOG",
+            "SECOND_TOOLBAR_START",
+            "SECOND_TOOLBAR_END"
+          ]
+        }
+      ]
+    },
+    {
       "feature_id": "settings_homepage_override",
       "public_patch_name": "Settings Homepage Override",
       "feature_marker": "dev.jason.gboardpatches.feature.settings_homepage",
@@ -1727,10 +1986,39 @@
       ]
     },
     {
+      "feature_id": "shift_backspace_forward_delete",
+      "public_patch_name": "Shift + Backspace Forward Delete",
+      "feature_marker": "dev.jason.gboardpatches.feature.shift_forward_delete",
+      "target_family_ids": [
+        "shiftdelete"
+      ],
+      "migration_scope": "version-sensitive",
+      "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/shiftdelete/GboardShiftDeleteBytecodePatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/shiftdelete/GboardShiftDeleteFeatureMarkerPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt"
+      ],
+      "contributions": [
+        {
+          "contribution_id": "shift_backspace_forward_delete.dispatch",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1970,
+          "required_bindings": [],
+          "runtime_calls": [
+            "SHIFT_DELETE_RUNTIME_ON_TOUCH_EVENT",
+            "SHIFT_DELETE_RUNTIME_REMAP_INPUT"
+          ]
+        }
+      ]
+    },
+    {
       "feature_id": "shotgun_keyboard",
       "public_patch_name": "Shotgun Keyboard",
       "feature_marker": "dev.jason.gboardpatches.feature.shotgun_keyboard",
-      "target_family_ids": ["gesture.dispatch"],
+      "target_family_ids": [
+        "gesture.dispatch"
+      ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/shotgunkeyboard/GboardShotgunKeyboardFeatureMarkerPatch.kt",
@@ -1739,7 +2027,21 @@
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardGestureFamilyComposer.kt"
       ],
       "contributions": [
-        { "contribution_id": "shotgun_keyboard.gesture", "anchor_family_id": "gesture_dispatch", "phase": "before_stock", "order": 400, "required_bindings": ["gesture_dispatch", "gesture_dispatcher_type", "gesture_stock_delegate_field", "gesture_stock_dispatch"], "runtime_calls": ["SHOTGUN_KEYBOARD_RUNTIME_MAYBE_PLAY_SHOTGUN_SOUND"] }
+        {
+          "contribution_id": "shotgun_keyboard.gesture",
+          "anchor_family_id": "gesture_dispatch",
+          "phase": "before_stock",
+          "order": 400,
+          "required_bindings": [
+            "gesture_dispatch",
+            "gesture_dispatcher_type",
+            "gesture_stock_delegate_field",
+            "gesture_stock_dispatch"
+          ],
+          "runtime_calls": [
+            "SHOTGUN_KEYBOARD_RUNTIME_MAYBE_PLAY_SHOTGUN_SOUND"
+          ]
+        }
       ]
     },
     {
@@ -1807,86 +2109,54 @@
     },
     {
       "feature_id": "swipeable_custom_top_row",
-      "public_patch_name": "Swipeable Custom Top Row",
+      "public_patch_name": "Snippets & Scripts",
       "feature_marker": "dev.jason.gboardpatches.feature.top_row_swipe",
       "target_family_ids": [
-        "gesture.dispatch",
-        "pointer.lifecycle",
-        "softkey.bind",
+        "accesspoint.1803",
+        "editingaccesspoints",
         "toprowswipe"
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/editingaccesspoints/GboardEditingAccessPointsTargets.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/GboardTopRowPanelLifecyclePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/GboardTopRowSwipeFeatureMarkerPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/GboardTopRowSwipeGesturePatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/GboardTopRowSwipePatchOptions.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/GboardTopRowSwipePointerPatch.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/GboardTopRowSwipeSoftKeyPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardGestureFamilyComposer.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardPointerOwnerTransformation.kt",
-        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardSoftKeyFamilyComposer.kt"
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/accesspoint/GboardAccessPointContributionsPatch.kt",
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/accesspoint/GboardAccessPointContributionsTargets.kt"
       ],
       "contributions": [
         {
-          "contribution_id": "swipeable_custom_top_row.soft_key",
-          "anchor_family_id": "soft_key_bind",
-          "phase": "before_stock",
-          "order": 200,
+          "contribution_id": "swipeable_custom_top_row.runtime",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1270,
           "required_bindings": [
-            "soft_key_bind",
-            "soft_key_metadata_type"
+            "ap_catalog_copy",
+            "ap_controller_order_field",
+            "ap_descriptor_action",
+            "ap_descriptor_actions",
+            "ap_descriptor_build",
+            "ap_descriptor_factory",
+            "ap_descriptor_icon",
+            "ap_descriptor_label",
+            "ap_descriptor_register",
+            "ap_descriptor_token",
+            "ap_master_catalog_set",
+            "editing_access_points_ap_controller",
+            "editing_access_points_ap_order_factory",
+            "editing_ap_ondestroy",
+            "editing_ap_onfinishinput",
+            "editing_ap_onfinishinputview",
+            "editing_ap_onstartinput",
+            "editing_ap_onstartinputview",
+            "editing_ap_onwindowhidden"
           ],
           "runtime_calls": [
-            "TOP_ROW_SWIPE_RUNTIME_PATCH_INCOMING_SOFT_KEY_METADATA"
-          ]
-        },
-        {
-          "contribution_id": "swipeable_custom_top_row.soft_key_after",
-          "anchor_family_id": "soft_key_bind",
-          "phase": "after_stock",
-          "order": 200,
-          "required_bindings": [
-            "soft_key_bind"
-          ],
-          "runtime_calls": [
-            "TOP_ROW_SWIPE_RUNTIME_AFTER_SOFT_KEY_BOUND"
-          ]
-        },
-        {
-          "contribution_id": "swipeable_custom_top_row.pointer",
-          "anchor_family_id": "pointer_lifecycle",
-          "phase": "before_stock",
-          "order": 300,
-          "required_bindings": [
-            "pointer_owner",
-            "pointer_cancel",
-            "pointer_reset",
-            "pointer_owner_type",
-            "pointer_finish",
-            "pointer_pre_reset",
-            "soft_key_view_type"
-          ],
-          "runtime_calls": [
-            "TOP_ROW_SWIPE_RUNTIME_MAYBE_ARM_AND_RESOLVE_TOP_ROW_OWNER",
-            "TOP_ROW_SWIPE_RUNTIME_FINISH_SWIPE_SESSION",
-            "TOP_ROW_SWIPE_RUNTIME_CLEAR_SWIPE_SESSION"
-          ]
-        },
-        {
-          "contribution_id": "swipeable_custom_top_row.gesture",
-          "anchor_family_id": "gesture_dispatch",
-          "phase": "before_stock",
-          "order": 100,
-          "required_bindings": [
-            "gesture_dispatch",
-            "gesture_dispatcher_type",
-            "gesture_stock_delegate_field",
-            "gesture_stock_dispatch"
-          ],
-          "runtime_calls": [
-            "TOP_ROW_SWIPE_RUNTIME_MAYBE_CONSUME_TOP_ROW_SWIPE",
-            "TOP_ROW_SWIPE_RUNTIME_MAYBE_CONSUME_QUICK_JS_TOP_ROW_PRESS"
+            "ACCESS_POINT_CONTRIBUTIONS_AFTER_CONTROLLER_CREATED",
+            "ACCESS_POINT_CONTRIBUTIONS_INCLUDE_ORDER_CATALOG",
+            "TOP_ROW_PANEL_START",
+            "TOP_ROW_PANEL_END"
           ]
         }
       ]
@@ -1941,8 +2211,8 @@
         "patches/src/main/resources/web-clipboard-assets/assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
         "patches/src/main/resources/web-clipboard-assets/assets/geist-latin-wght-normal-BgDaEnEv.woff2",
         "patches/src/main/resources/web-clipboard-assets/assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
-        "patches/src/main/resources/web-clipboard-assets/assets/index-CrrbJfwz.js",
-        "patches/src/main/resources/web-clipboard-assets/assets/index-j-45Yer8.css",
+        "patches/src/main/resources/web-clipboard-assets/assets/index-D6QcYQar.css",
+        "patches/src/main/resources/web-clipboard-assets/assets/index-izxGW1n_.js",
         "patches/src/main/resources/web-clipboard-assets/favicon.svg",
         "patches/src/main/resources/web-clipboard-assets/icons.svg",
         "patches/src/main/resources/web-clipboard-assets/index.html",
@@ -1959,7 +2229,8 @@
             "web_clipboard_create"
           ],
           "runtime_calls": [
-            "WEB_CLIPBOARD_CAPTURE_BOOTSTRAP_AFTER_LATIN_IME_ON_CREATE"
+            "WEB_CLIPBOARD_CAPTURE_BOOTSTRAP_AFTER_LATIN_IME_ON_CREATE",
+            "WEB_CLIPBOARD_CAPTURE_BOOTSTRAP_AFTER_CLIPBOARD_PROVIDER_INSERT"
           ]
         }
       ]

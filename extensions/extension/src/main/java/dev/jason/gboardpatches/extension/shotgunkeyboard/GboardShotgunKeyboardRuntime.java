@@ -28,7 +28,7 @@ public final class GboardShotgunKeyboardRuntime {
         public ReflectionHandles(ClassLoader classLoader) {
             Field ctxField = null;
             // 18.5.4 uses qil, 18.0.3 uses pvf
-            for (String className : new String[]{"qil", "pvf"}) {
+            for (String className : new String[]{"qmd", "qil", "pvf"}) {
                 try {
                     Class<?> dispatcherClass = Class.forName(className, false, classLoader);
                     for (Field field : dispatcherClass.getDeclaredFields()) {
@@ -49,7 +49,7 @@ public final class GboardShotgunKeyboardRuntime {
                 Class<?> softKeyDefClass = Class.forName(
                         "com.google.android.libraries.inputmethod.metadata.SoftKeyDef", false, classLoader);
                 // 18.5.4 uses "f", 18.0.3 uses "d"
-                for (String fieldName : new String[]{"f", "d"}) {
+                for (String fieldName : new String[]{"d", "f"}) {
                     try {
                         Field candidate = softKeyDefClass.getDeclaredField(fieldName);
                         if (candidate.getType() == int.class) {
@@ -67,7 +67,7 @@ public final class GboardShotgunKeyboardRuntime {
             Field codeField = null;
             Field payloadField = null;
             // 18.5.4 uses qbc, 18.0.3 uses pnu
-            for (String className : new String[]{"qbc", "pnu"}) {
+            for (String className : new String[]{"qey", "qbc", "pnu"}) {
                 try {
                     Class<?> actionEntryClass = Class.forName(className, false, classLoader);
                     try {

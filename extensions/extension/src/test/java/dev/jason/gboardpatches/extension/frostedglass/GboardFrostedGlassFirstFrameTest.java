@@ -16,6 +16,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.DrawableWrapper;
 import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.Map;
 import android.widget.FrameLayout;
 import org.junit.Test;
@@ -82,6 +83,7 @@ public final class GboardFrostedGlassFirstFrameTest {
             assertEquals(77, replacement.getAlpha());
             assertSame(composite, f.root.getBackground());
             GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            f.finishHide();
             assertSame(replacement, f.root.getBackground());
             assertEquals(180, replacement.getAlpha());
         }
@@ -144,6 +146,7 @@ public final class GboardFrostedGlassFirstFrameTest {
             field.setAccessible(true);
             ViewTreeObserver.OnPreDrawListener old = (ViewTreeObserver.OnPreDrawListener) field.get(state);
             GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            f.finishHide();
             assertTrue(old.onPreDraw());
             f.draw();
             assertEquals(255, f.theme.getAlpha());
@@ -197,6 +200,7 @@ public final class GboardFrostedGlassFirstFrameTest {
             assertSame(wrapper, ((LayerDrawable) f.root.getBackground()).getDrawable(0));
             assertEquals(20f, GboardFrostedGlassShape.resolve(f.root, wrapper).topLeft, 0f);
             GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            f.finishHide();
             assertSame(wrapper, f.root.getBackground());
             assertEquals(255, f.theme.getAlpha());
         }
@@ -215,6 +219,7 @@ public final class GboardFrostedGlassFirstFrameTest {
             for (int i = 0; i < 20; i++) f.draw();
             assertEquals(77, color.getAlpha());
             GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            f.finishHide();
             assertEquals(0x80123456, color.getColor());
         }
     }
@@ -235,12 +240,109 @@ public final class GboardFrostedGlassFirstFrameTest {
         }
     }
 
+    @Test public void hideKeepsGlassWhileTheKeyboardSlidesOutThenRestoresStock() throws Exception {
+        try (Fixture f = new Fixture()) {
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            f.draw();
+            Object composite = f.root.getBackground();
+            GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            // Frames drawn during the hide animation must not flash the opaque theme.
+            f.draw();
+            assertEquals(77, f.theme.getAlpha());
+            assertSame(composite, f.root.getBackground());
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200));
+            assertEquals(77, f.theme.getAlpha());
+            f.finishHide();
+            assertEquals(255, f.theme.getAlpha());
+            assertSame(f.theme, f.root.getBackground());
+        }
+    }
+
+    @Test public void showDuringHideAnimationKeepsTheSameGlassWithoutRestoring() throws Exception {
+        try (Fixture f = new Fixture()) {
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            f.draw();
+            Object composite = f.root.getBackground();
+            int writes = f.theme.writes;
+            GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            f.finishHide();
+            f.draw();
+            assertSame(composite, f.root.getBackground());
+            assertEquals(77, f.theme.getAlpha());
+            assertEquals("no restore/reapply round trip", writes, f.theme.writes);
+        }
+    }
+
+    @Test public void hidingStopsPerFrameWorkImmediately() throws Exception {
+        try (Fixture f = new Fixture()) {
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            f.draw();
+            GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            int reads = GboardFrostedGlassLifecycleDirectBootTest.CountingSettings.reads;
+            f.theme.setAlpha(200);
+            f.draw();
+            assertEquals("a hiding window is not re-styled", 200, f.theme.getAlpha());
+            assertEquals(reads, GboardFrostedGlassLifecycleDirectBootTest.CountingSettings.reads);
+        }
+    }
+
+    @Test public void newBlurCreatedDuringPreDrawSchedulesOneNextFrameCommitRedraw() throws Exception {
+        try (Fixture f = new Fixture()) {
+            f.root.setTag("not-a-keyboard-yet");
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            assertNull(f.stateField("blurCommitRedraw"));
+            f.root.setTag(".keyboard-base-area.keyboard-outline");
+            f.draw();
+            assertNotNull("creating BackgroundBlurDrawable during pre-draw must schedule a commit redraw",
+                    f.stateField("blurCommitRedraw"));
+            assertEquals(Boolean.FALSE, f.stateField("blurCommitPending"));
+            int invalidatesBefore = f.root.invalidates;
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20));
+            assertNull("commit redraw is one-shot and clears itself after running",
+                    f.stateField("blurCommitRedraw"));
+            assertTrue("commit redraw must invalidate the blur root on the next frame",
+                    f.root.invalidates > invalidatesBefore);
+            int invalidatesAfterCommit = f.root.invalidates;
+            for (int i = 0; i < 10; i++) f.draw();
+            assertNull("steady-state frames must not schedule additional commit redraws",
+                    f.stateField("blurCommitRedraw"));
+            assertEquals(invalidatesAfterCommit, f.root.invalidates);
+        }
+    }
+
+    @Test public void hidingCancelsPendingBlurCommitRedrawAndResumeRecommits() throws Exception {
+        try (Fixture f = new Fixture()) {
+            f.root.setTag("not-a-keyboard-yet");
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            f.root.setTag(".keyboard-base-area.keyboard-outline");
+            f.draw();
+            assertNotNull(f.stateField("blurCommitRedraw"));
+            int invalidatesBeforeHide = f.root.invalidates;
+            GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(f.ime);
+            assertNull("hide must cancel the pending commit redraw immediately",
+                    f.stateField("blurCommitRedraw"));
+            assertEquals("an interrupted commit must stay pending for a quick resume",
+                    Boolean.TRUE, f.stateField("blurCommitPending"));
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50));
+            assertEquals("cancelled commit redraw must not run while hiding",
+                    invalidatesBeforeHide, f.root.invalidates);
+            GboardFrostedGlassLifecycleRuntime.onInputViewStarted(f.ime);
+            f.draw();
+            assertNotNull("resuming before hide restore must schedule the pending commit redraw",
+                    f.stateField("blurCommitRedraw"));
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20));
+            assertNull(f.stateField("blurCommitRedraw"));
+            assertTrue(f.root.invalidates > invalidatesBeforeHide);
+        }
+    }
+
     private static final class Fixture implements AutoCloseable {
         final ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup().visible();
         final Dialog dialog = new Dialog(host.get());
         final GboardFrostedGlassLifecycleDirectBootTest.GuardedIme ime =
                 Robolectric.setupService(GboardFrostedGlassLifecycleDirectBootTest.GuardedIme.class);
-        final FrameLayout root = new FrameLayout(host.get());
+        final CountingFrameLayout root = new CountingFrameLayout(host.get());
         final CountingGradient theme = new CountingGradient();
         final Window window;
 
@@ -262,9 +364,24 @@ public final class GboardFrostedGlassFirstFrameTest {
             ime.overrideDialog = dialog;
         }
 
+        /** The stock theme returns only after the IME hide animation window. */
+        void finishHide() {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600));
+        }
+
         void draw() {
             assertFalse(window.getDecorView().getViewTreeObserver().dispatchOnPreDraw());
             window.getDecorView().getViewTreeObserver().dispatchOnDraw();
+        }
+
+        Object stateField(String name) throws Exception {
+            Field states = GboardFrostedGlassRuntime.class.getDeclaredField("STATES");
+            states.setAccessible(true);
+            Object state = ((Map<?, ?>) states.get(null)).get(window);
+            assertNotNull(state);
+            Field field = state.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(state);
         }
 
         @Override public void close() {
@@ -273,6 +390,15 @@ public final class GboardFrostedGlassFirstFrameTest {
             GboardFrostedGlassLifecycleRuntime.onInputWindowHidden(ime);
             dialog.dismiss();
             host.close();
+        }
+    }
+
+    private static final class CountingFrameLayout extends FrameLayout {
+        int invalidates;
+        CountingFrameLayout(android.content.Context context) { super(context); }
+        @Override public void invalidate() {
+            invalidates++;
+            super.invalidate();
         }
     }
 

@@ -11,11 +11,15 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
+import dev.jason.gboardpatches.extension.R;
+import dev.jason.gboardpatches.extension.settings.GboardSettingsText;
+
 public final class GboardFloatingWebSearchAccessPointContribution {
     public static final GboardFloatingWebSearchAccessPointContribution INSTANCE =
             new GboardFloatingWebSearchAccessPointContribution();
     public static final String TOKEN = "web_search";
-    static final int GOOGLE_G_DRAWABLE_ID = 0x7f080467;
+    static final int GOOGLE_G_DRAWABLE_ID = 0x7f08046d;
+    static final String ENGLISH_LABEL = "Web Search";
 
     private static volatile Handles handles;
 
@@ -29,7 +33,7 @@ public final class GboardFloatingWebSearchAccessPointContribution {
                 return original;
             }
             Class<?> immutableCollection = Class.forName(
-                    "wpa", false, original.getClass().getClassLoader());
+                    "xaf", false, original.getClass().getClassLoader());
             if (!immutableCollection.isInstance(original)) return original;
             List<String> values = copyStrings(collection);
             if (values.size() != collection.size() || values.contains(TOKEN)) return original;
@@ -58,7 +62,7 @@ public final class GboardFloatingWebSearchAccessPointContribution {
             Object builder = active.descriptorBuilderFactory.invoke(null);
             active.builderTokenMethod.invoke(builder, TOKEN);
             active.builderIconResourceMethod.invoke(builder, GOOGLE_G_DRAWABLE_ID);
-            active.builderLabelTextField.set(builder, "Web Search");
+            active.builderLabelTextField.set(builder, label(safeContext));
             active.builderRunnableMethod.invoke(builder, new OpenAction(safeContext));
             Object descriptor = active.builderBuildMethod.invoke(builder);
             active.controllerRegisterMethod.invoke(controller, descriptor, false);
@@ -67,13 +71,19 @@ public final class GboardFloatingWebSearchAccessPointContribution {
         }
     }
 
+    /** Access Menu label in the patches settings language; English when none is packaged. */
+    static String label(Context context) {
+        return GboardSettingsText.packagedOrDefault(context,
+                R.string.gboard_patches_floating_web_search_ap_label, ENGLISH_LABEL);
+    }
+
     private static boolean isGoogleIcon(Context context) {
         if (!"drawable".equals(context.getResources().getResourceTypeName(GOOGLE_G_DRAWABLE_ID))) {
             return false;
         }
         String name = context.getResources().getResourceEntryName(GOOGLE_G_DRAWABLE_ID);
-        return "APKTOOL_RENAMED_0x7f080467".equals(name)
-                || "drawable_0x7f080467".equals(name);
+        return "APKTOOL_RENAMED_0x7f08046d".equals(name)
+                || "drawable_0x7f08046d".equals(name);
     }
 
     static List<String> copyStrings(Collection<?> values) {
@@ -150,9 +160,9 @@ public final class GboardFloatingWebSearchAccessPointContribution {
         }
 
         static Handles resolve(ClassLoader classLoader) throws Throwable {
-            Class<?> descriptor = Class.forName("mtr", false, classLoader);
-            Class<?> builder = Class.forName("mtm", false, classLoader);
-            Class<?> controller = Class.forName("mwv", false, classLoader);
+            Class<?> descriptor = Class.forName("mvd", false, classLoader);
+            Class<?> builder = Class.forName("muy", false, classLoader);
+            Class<?> controller = Class.forName("myf", false, classLoader);
             Method descriptorBuilderFactory = method(descriptor, "c", builder, true);
             Method builderTokenMethod = method(builder, "l", void.class, false, String.class);
             Method builderRunnableMethod = method(builder, "q", void.class, false, Runnable.class);

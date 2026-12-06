@@ -81,6 +81,8 @@ internal fun applyGboardLanFtpManifest(document: Document) {
         setManifestAndroidAttribute("process", LAN_FTP_PROCESS)
     }
 
+    ensureDeclaredManifestProcess(document, application, LAN_FTP_PROCESS)
+
     ensureManifestComponent(
         document,
         application,
@@ -112,6 +114,28 @@ internal fun applyGboardLanFtpManifest(document: Document) {
             LAN_FTP_NAVIGATION_PATH,
         )
     }
+}
+
+/**
+ * declares an application-level `<processes>` allow-list; the package installer rejects
+ * any component whose process is missing from it (INSTALL_FAILED_PROCESS_NOT_DEFINED).
+ */
+internal fun ensureDeclaredManifestProcess(
+    document: Document,
+    application: org.w3c.dom.Element,
+    processName: String,
+) {
+    val lists = application.childElements("processes").toList()
+    check(lists.size <= 1) { "Expected at most one <processes> element in AndroidManifest.xml" }
+    val processes = lists.singleOrNull() ?: return
+    val declared = processes.childElements("process").count {
+        it.getAttributeNS(ANDROID_NS, "process") == processName
+    }
+    check(declared <= 1) { "Duplicate <process> declaration for $processName" }
+    if (declared == 1) return
+    val process = document.createElement("process")
+    process.setAttributeNS(ANDROID_NS, "android:process", processName)
+    processes.appendChild(process)
 }
 
 private fun requireAvailableBackupPolicy(
@@ -199,7 +223,8 @@ private const val BIND_QUICK_SETTINGS_TILE_PERMISSION =
 private const val TILE_NAVIGATION_PATH_META_DATA =
     "dev.jason.gboardpatches.tile.NAVIGATION_PATH"
 private const val LAN_FTP_NAVIGATION_PATH =
-    "dev.jason.gboardpatches.extension.lanftp.settings.GboardLanFtpSettingsFeature"
+    "dev.jason.gboardpatches.extension.settings.GboardMoreSettingsGroupFeature;" +
+        "dev.jason.gboardpatches.extension.lanftp.settings.GboardLanFtpSettingsFeature"
 private const val LAN_FTP_RESOURCE_ROOT = "lan-ftp-res"
 private const val LAN_FTP_FULL_BACKUP_POLICY =
     "@xml/gboard_patches_lan_ftp_backup_rules"

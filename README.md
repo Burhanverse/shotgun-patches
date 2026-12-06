@@ -26,6 +26,12 @@ Shotgun Patches is a public Morphe source for a curated set of Gboard enhancemen
 Features designed and built by this project rather than simply unlocking an existing Gboard flag.
 
 <details>
+  <summary><code>Dictionaries &amp; Predictions</code></summary>
+
+  Choose resource versions for dictionaries, predictions, and input correction.
+</details>
+
+<details>
   <summary><code>Clipboard Enhancements</code></summary>
 
   Lets you enhance clipboard retention time, item count limits, preview lines, countdown and creation-time labels, order index, grid columns, and optionally render only the first 1,000 characters on each clipboard card.
@@ -75,16 +81,33 @@ Import custom ZIP themes and beautiful themes from the official Rboard repositor
 </details>
 
 <details>
-  <summary><code>Toolbar Editing Buttons</code></summary>
+  <summary><code>Hide Long-Press Accents</code></summary>
 
-  Add Select All, Copy, Cut and Paste to the menu. Drag them to the top toolbar and
-  use them with different keyboard languages in supported editors.
+  Hide accented Latin letter variants in letter long-press popups while keeping long-press symbols, editing shortcuts, and non-Latin keyboards intact. Supports an optional custom keep list and common language presets.
 </details>
 
 <details>
-  <summary><code>Swipeable Custom Top Row</code></summary>
+  <summary><code>Toolbar Editing Buttons</code></summary>
 
-  Lets you swipe the keyboard top row horizontally to open customizable text and JavaScript slots.
+  Add editing and cursor buttons such as Select All, Copy, Cut, Paste, Forward Delete,
+  Home/End, Tab, and arrows to the menu. Drag them to the top toolbar and use them with
+  different keyboard languages in supported editors. Button labels follow the Patches
+  settings language.
+</details>
+
+<details>
+  <summary><code>Snippets & Scripts</code></summary>
+
+  Insert saved text snippets or run JavaScript scripts from a floating panel opened by a
+  toolbar button. Actions can be organized into groups and reordered.
+</details>
+
+<details>
+  <summary><code>Second Toolbar Row</code></summary>
+
+  Keep a persistent second row of Gboard toolbar buttons visible even while typing. Choose
+  which toolbar buttons appear, reorder them, place the row above or below the primary
+  toolbar, and show or hide it instantly with a toggle button on the primary toolbar.
 </details>
 
 <details>
@@ -118,9 +141,15 @@ Import custom ZIP themes and beautiful themes from the official Rboard repositor
 </details>
 
 <details>
+  <summary><code>Shift + Backspace Forward Delete</code></summary>
+
+  Hold Shift and press Backspace to delete the character after the cursor, like the Delete key on a computer keyboard.
+</details>
+
+<details>
   <summary><code>G Logo on Spacebar</code></summary>
 
-  Show the G Logo on the spacebar and hide the language label.
+  Show a built-in icon or your own PNG, WebP, or JPEG on the spacebar. Keep its original colors or choose a single color, adjust its size, and include imported images in settings backups.
 </details>
 
 <details>
@@ -144,13 +173,23 @@ Customize the bottom tab order in Gboard's Emojis, stickers & GIFs panel with dr
 <details>
   <summary><code>Backup &amp; Restore</code></summary>
 
-  Exports all Gboard Patches settings to a portable JSON backup and restores only the modules you select, with per-module and per-key results. It also exports, compares, and restores Gboard's raw PB/XML flag-store files.
+  Exports all Gboard Patches settings to a portable JSON backup and restores only the modules you select. Before restoring, an overview lists every module that changes, and each module page shows its added, changed, and removed keys with a key filter; the result page reports each module and key.
+
+  Also backs up Gboard's own personal data to a ZIP file through Gboard's built-in backup providers: learned words (including Chinese and Japanese), personal dictionary, blocked suggestions, emoji, sticker and GIF history, saved expression images, custom themes, pinned clipboard items, and Gboard settings. Import shows what the file contains, asks for confirmation, and reports each item. The clipboard includes pinned items only, and restored settings may make Gboard ask for contacts access again.
+
+  It also exports, compares, and restores Gboard's raw PB/XML flag-store files.
 </details>
 
 
 ### Gboard Feature Unlocks
 
 Features already present in Gboard that are exposed by enabling hidden settings, rollout gates, or built-in behavior.
+
+<details>
+  <summary><code>Keypress Vibration Intensity Control</code></summary>
+
+  Control keypress vibration intensity instead of duration.
+</details>
 
 <details>
   <summary><code>AI Writing Tools</code></summary>
@@ -201,15 +240,15 @@ Features already present in Gboard that are exposed by enabling hidden settings,
 </details>
 
 <details>
-  <summary><code>Use Bluetooth Microphone</code></summary>
+  <summary><code>Emoji Kitchen Browse</code></summary>
 
-  Enables the <code>Voice typing &gt; Use Bluetooth microphone</code> setting and its related rollout gate.
+  Restores the Emoji Kitchen expand browse button and share confirmation preview popup on patched builds by supplying the public Emoji Kitchen MDD data descriptor and enabling the companion browse transition, mix animation, and search language flags.
 </details>
 
 <details>
-  <summary><code>Change emoji size</code></summary>
+  <summary><code>Use Bluetooth Microphone</code></summary>
 
-  Enables Gboard's emoji size setting.
+  Enables the <code>Voice typing &gt; Use Bluetooth microphone</code> setting and its related rollout gate.
 </details>
 
 <details>
@@ -231,12 +270,6 @@ Features already present in Gboard that are exposed by enabling hidden settings,
 </details>
 
 <details>
-  <summary><code>Quick Insert</code></summary>
-
-Enables the Quick Insert panel and toolbar access point.
-</details>
-
-<details>
   <summary><code>Hyperspeed Typing Animation</code></summary>
 
 Shows the animation during sustained fast typing with support for all keyboards.
@@ -252,12 +285,6 @@ Shows a dismiss button in the proactive suggestions bar.
   <summary><code>Clipboard Custom Character Limit</code></summary>
 
   Lets you set the maximum number of characters stored for each text clipboard item, with Gboard's stock 20,000-character limit as the default.
-</details>
-
-<details>
-  <summary><code>Access Points menu style</code></summary>
-
-  Lets you switch between the new and legacy Access Points menu styles.
 </details>
 
 <details>
@@ -281,7 +308,7 @@ Shows a dismiss button in the proactive suggestions bar.
 <details>
   <summary><code>Package Rename</code></summary>
 
-  Renames the patched package so it can be installed alongside the official Gboard app.
+  Rename the package to a configurable name (default <code>dev.jason.com.google.android.inputmethod.latin</code>) and allow a custom app name so it can be installed alongside the official Gboard.
 </details>
 
 ### Taiwan-focused Features

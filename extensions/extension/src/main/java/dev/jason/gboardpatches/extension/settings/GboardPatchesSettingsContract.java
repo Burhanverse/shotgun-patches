@@ -36,6 +36,8 @@ public final class GboardPatchesSettingsContract {
         default void onHidden(FeatureHost host) {
         }
 
+        default boolean updatesDuringKeyboardPreview() { return false; }
+
         default int getEntryIcon() {
             return GboardPatchesIcons.NONE;
         }
@@ -128,6 +130,12 @@ public final class GboardPatchesSettingsContract {
         default void openBinaryDocument(String[] mimeTypes,
                 BinaryDocumentConsumer documentConsumer) {
             throw new UnsupportedOperationException("Binary document import is unavailable");
+        }
+
+        /** Bounded import; document processing runs on a worker thread. */
+        default void openBinaryDocument(String[] mimeTypes, int maxBytes,
+                BinaryDocumentConsumer documentConsumer) {
+            throw new UnsupportedOperationException("Bounded document import is unavailable");
         }
 
         default void requestTargetRestart() {
@@ -237,6 +245,11 @@ public final class GboardPatchesSettingsContract {
     public static void openBinaryDocument(FeatureHost host, String[] mimeTypes,
             BinaryDocumentConsumer documentConsumer) {
         submit(host, adapter -> adapter.openBinaryDocument(mimeTypes, documentConsumer));
+    }
+
+    public static void openBinaryDocument(FeatureHost host, String[] mimeTypes, int maxBytes,
+            BinaryDocumentConsumer documentConsumer) {
+        submit(host, adapter -> adapter.openBinaryDocument(mimeTypes, maxBytes, documentConsumer));
     }
 
     public static void requestTargetRestart(FeatureHost host) {
@@ -373,6 +386,13 @@ public final class GboardPatchesSettingsContract {
         void accept(int value);
     }
 
+    public interface IntValueConsumer {
+        void accept(int value);
+    }
+
+    public interface IntValueFormatter {
+        String format(int value);
+    }
     public enum PreviewLayout {
         SIDE_BY_SIDE,
         STACKED
@@ -655,6 +675,7 @@ public final class GboardPatchesSettingsContract {
         private final RefreshPolicy refreshPolicy;
         private final PanelStyle panelStyle;
         private final CommandRow primaryAction;
+        private boolean masterToggleFirst;
         private final List<ToolbarAction> toolbarActions;
         private final boolean fullBleed;
 
@@ -751,6 +772,14 @@ public final class GboardPatchesSettingsContract {
         public List<StatusBlock> getStatusBlocks() {
             return statusBlocks;
         }
+
+        /** Places diagnostic controls before their changing results when requested. */
+        public Screen setMasterToggleFirst(boolean first) {
+            masterToggleFirst = first;
+            return this;
+        }
+
+        public boolean isMasterToggleFirst() { return masterToggleFirst; }
 
         public List<Section> getSections() {
             return sections;
@@ -968,53 +997,132 @@ public final class GboardPatchesSettingsContract {
     }
 
     public static class SliderRow extends Row {
-        private final int currentValue;
-        private final int minValue;
-        private final int maxValue;
+        private final int min;
+        private final int max;
         private final int step;
-        private final String unitSuffix;
-        private final SliderAction sliderAction;
+        private final int value;
+        private final IntValueFormatter valueFormatter;
+        private final IntValueConsumer changeAction;
+        private IntValueConsumer previewAction;
+        private Integer defaultValue;
+        private String resetLabel;
+        private String minLabel;
+        private String maxLabel;
 
         public SliderRow(CharSequence title, String summary, boolean enabled,
                 int currentValue, int minValue, int maxValue, int step, String unitSuffix,
                 SliderAction sliderAction) {
-            this(title, summary, enabled, currentValue, minValue, maxValue, step, unitSuffix, sliderAction, null);
+            this(title, summary, minValue, maxValue, step, currentValue, enabled,
+                    value -> value + (unitSuffix == null ? "" : unitSuffix),
+                    sliderAction == null ? null : sliderAction::accept, null);
         }
 
-        public SliderRow(CharSequence title, String summary, boolean enabled,
-                int currentValue, int minValue, int maxValue, int step, String unitSuffix,
-                SliderAction sliderAction, PreviewSpec previewSpec) {
+        public SliderRow(CharSequence title, String summary, int min, int max, int step,
+                int value, boolean enabled, IntValueFormatter valueFormatter,
+                IntValueConsumer changeAction) {
+            this(title, summary, min, max, step, value, enabled, valueFormatter, changeAction,
+                    null);
+        }
+
+        public SliderRow(CharSequence title, String summary, int min, int max, int step,
+                int value, boolean enabled, IntValueFormatter valueFormatter,
+                IntValueConsumer changeAction, PreviewSpec previewSpec) {
             super(title, summary, enabled, previewSpec);
-            this.currentValue = currentValue;
-            this.minValue = minValue;
-            this.maxValue = maxValue;
-            this.step = step <= 0 ? 1 : step;
-            this.unitSuffix = unitSuffix == null ? "" : unitSuffix;
-            this.sliderAction = sliderAction;
+            this.min = Math.min(min, max);
+            this.max = Math.max(min, max);
+            this.step = Math.max(1, step);
+            this.value = snapValue(value, this.min, this.max, this.step);
+            this.valueFormatter = valueFormatter;
+            this.changeAction = changeAction;
         }
 
-        public int getCurrentValue() {
-            return currentValue;
+        public int getMin() {
+            return min;
         }
 
-        public int getMinValue() {
-            return minValue;
-        }
-
-        public int getMaxValue() {
-            return maxValue;
+        public int getMax() {
+            return max;
         }
 
         public int getStep() {
             return step;
         }
 
-        public String getUnitSuffix() {
-            return unitSuffix;
+        public int getValue() {
+            return value;
         }
 
-        public SliderAction getSliderAction() {
-            return sliderAction;
+        public IntValueFormatter getValueFormatter() {
+            return valueFormatter;
+        }
+
+        public IntValueConsumer getChangeAction() {
+            return changeAction;
+        }
+
+        public SliderRow setPreviewAction(IntValueConsumer previewAction) {
+            this.previewAction = previewAction;
+            return this;
+        }
+
+        public IntValueConsumer getPreviewAction() {
+            return previewAction;
+        }
+
+        public SliderRow setDefaultValue(int defaultValue, String resetLabel) {
+            this.defaultValue = Integer.valueOf(snapValue(defaultValue, min, max, step));
+            this.resetLabel = resetLabel;
+            return this;
+        }
+
+        public Integer getDefaultValue() {
+            return defaultValue;
+        }
+
+        public String getResetLabel() {
+            return resetLabel;
+        }
+
+        public SliderRow setRangeLabels(String minLabel, String maxLabel) {
+            this.minLabel = minLabel;
+            this.maxLabel = maxLabel;
+            return this;
+        }
+
+        public String getMinLabel() {
+            return minLabel;
+        }
+
+        public String getMaxLabel() {
+            return maxLabel;
+        }
+
+        public String formatValue(int rawValue) {
+            int snapped = snapValue(rawValue, min, max, step);
+            if (valueFormatter != null) {
+                try {
+                    String formatted = valueFormatter.format(snapped);
+                    if (formatted != null) {
+                        return formatted;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            return Integer.toString(snapped);
+        }
+
+        public int snap(int rawValue) {
+            return snapValue(rawValue, min, max, step);
+        }
+
+        private static int snapValue(int rawValue, int min, int max, int step) {
+            int clamped = Math.max(min, Math.min(max, rawValue));
+            if (step <= 1 || max == min) {
+                return clamped;
+            }
+            int offset = clamped - min;
+            int snapped = min + Math.round((float) offset / step) * step;
+            return Math.max(min, Math.min(max, snapped));
         }
     }
 
@@ -1050,6 +1158,13 @@ public final class GboardPatchesSettingsContract {
 
         public Runnable getAction() {
             return action;
+        }
+    }
+
+    /** Search control, separate from read-only dictionary results. */
+    public static final class SearchRow extends CommandRow {
+        public SearchRow(CharSequence title, String summary, Runnable action) {
+            super(title, summary, true, action);
         }
     }
 

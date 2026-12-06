@@ -3,20 +3,30 @@ package dev.jason.gboardpatches.extension.webclipboard;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class GboardWebClipboardCaptureBootstrap {
     private static final String TAG = "GboardWebClipboard";
     private static final long DUPLICATE_SUPPRESSION_WINDOW_MS = 1_000L;
+    private static final long IMAGE_DUPLICATE_SUPPRESSION_WINDOW_MS = 5_000L;
+    private static final long INSERT_RECENCY_WINDOW_MS = 60_000L;
+    private static final String SELF_INCOMING_URI_SEGMENT =
+            "/clipboard_image/" + ClipboardSyncService.INCOMING_IMAGE_PREFIX;
     private static final int PORTAL_PROOF_ATTEMPTS = 3;
     private static final long PORTAL_PROOF_RETRY_DELAY_MS = 150L;
     private static final Object LISTENER_LOCK = new Object();
@@ -44,7 +54,41 @@ public final class GboardWebClipboardCaptureBootstrap {
             }
             ensureClipboardListenerInstalled(context);
         } catch (Throwable throwable) {
-            Log.w(TAG, "Failed to install Web Clipboard capture bootstrap", throwable);
+            logWarn("Failed to install Web Clipboard capture bootstrap", throwable);
+        }
+    }
+
+    public static void afterClipboardProviderInsert(Object providerObj, Object valuesObj) {
+        try {
+            if (!(providerObj instanceof ContentProvider provider)
+                    || !(valuesObj instanceof ContentValues values)) {
+                return;
+            }
+            Context context = provider.getContext();
+            if (context == null) {
+                return;
+            }
+            String uriString = values.getAsString("uri");
+            if (uriString == null || uriString.isBlank()
+                    || uriString.contains(SELF_INCOMING_URI_SEGMENT)) {
+                return;
+            }
+            String text = values.getAsString("text");
+            if (text != null && !text.isEmpty()) {
+                return;
+            }
+            Long timestamp = values.getAsLong("timestamp");
+            if (timestamp != null && timestamp > 0L
+                    && Math.abs(System.currentTimeMillis() - timestamp) > INSERT_RECENCY_WINDOW_MS) {
+                return;
+            }
+            Context appContext = context.getApplicationContext() != null
+                    ? context.getApplicationContext()
+                    : context;
+            LOOPBACK_DISPATCH_EXECUTOR.execute(
+                    () -> dispatchImageUriLoopbackIngress(appContext, uriString));
+        } catch (Throwable throwable) {
+            logWarn("Failed to capture clipboard provider insert", throwable);
         }
     }
 
@@ -118,7 +162,7 @@ public final class GboardWebClipboardCaptureBootstrap {
             return;
         }
         String effectiveMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "image/png";
-        String hash = "img:" + sha256Hex(imageBytes);
+        String hash = "img:" + WebClipboardMediaStore.sha256Hex(imageBytes);
         long now = SystemClock.elapsedRealtime();
         if (hash.equals(lastDispatchedHash)
                 && now - lastDispatchedElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
@@ -141,72 +185,116 @@ public final class GboardWebClipboardCaptureBootstrap {
 
     private static void dispatchLoopbackIngress(Context context,
             ClipboardManager clipboardManager) {
-        RuntimeLookup runtimeLookup = webClipboardRuntimeConfig(context);
-        if (runtimeLookup.config == null) {
-            return;
-        }
-        if (!isExpectedPortalWithRetry(runtimeLookup.config)) {
-            return;
-        }
-        ClipData clipData = currentClipboardData(clipboardManager);
-        if (clipData == null || isWebClipboardEcho(clipData)) {
-            return;
-        }
-
-        if (hasImageContent(context, clipData)) {
-            android.net.Uri imageUri = currentClipboardImageUri(clipData);
-            if (imageUri != null) {
-                byte[] imageBytes = readImageBytes(context, imageUri, MAX_IMAGE_BYTES);
-                if (imageBytes != null && imageBytes.length > 0) {
-                    String mimeType = context.getContentResolver().getType(imageUri);
-                    if (mimeType == null || mimeType.isEmpty()) {
-                        mimeType = "image/png";
-                    }
-                    String hash = "img:" + sha256Hex(imageBytes);
-                    long now = SystemClock.elapsedRealtime();
-                    if (hash.equals(lastDispatchedHash)
-                            && now - lastDispatchedElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
-                        return;
-                    }
-                    try {
-                        boolean accepted = ClipboardSyncLoopbackIngressClient.submitPhoneImageClipboard(
-                                imageBytes,
-                                mimeType,
-                                runtimeLookup.config.port,
-                                runtimeLookup.config.loopbackIngressToken);
-                        if (accepted) {
-                            lastDispatchedHash = hash;
-                            lastDispatchedElapsedMs = SystemClock.elapsedRealtime();
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                    return;
-                }
-            }
-            return;
-        }
-
-        CharSequence text = currentClipboardText(context, clipData);
-        if (text == null) {
-            return;
-        }
-        String normalizedText = text.toString();
-        if (normalizedText.isEmpty()) {
-            return;
-        }
-
-        String hash = sha256Hex(normalizedText);
-        long now = SystemClock.elapsedRealtime();
-        if (hash.equals(lastDispatchedHash)
-                && now - lastDispatchedElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
-            return;
-        }
-
         try {
+            RuntimeLookup runtimeLookup = webClipboardRuntimeConfig(context);
+            if (runtimeLookup.config == null) {
+                return;
+            }
+            if (!isExpectedPortalWithRetry(runtimeLookup.config)) {
+                return;
+            }
+            ClipData clipData = currentClipboardData(clipboardManager);
+            if (clipData == null || isWebClipboardEcho(clipData)) {
+                return;
+            }
+            Uri imageUri = extractImageClipUri(context, clipData);
+            if (imageUri != null) {
+                String declaredMime = resolveImageClipMimeType(context, clipData, imageUri);
+                dispatchImageUriWithConfig(context, imageUri, declaredMime, runtimeLookup.config);
+                return;
+            }
+            CharSequence text = currentClipboardText(context, clipData);
+            if (text == null) {
+                return;
+            }
+            String normalizedText = text.toString();
+            if (normalizedText.isEmpty()) {
+                return;
+            }
+
+            String hash = sha256Hex(normalizedText);
+            long now = SystemClock.elapsedRealtime();
+            if (hash.equals(lastDispatchedHash)
+                    && now - lastDispatchedElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
+                return;
+            }
+
             boolean accepted = ClipboardSyncLoopbackIngressClient.submitPhoneClipboard(
                     normalizedText,
                     runtimeLookup.config.port,
                     runtimeLookup.config.loopbackIngressToken);
+            if (accepted) {
+                lastDispatchedHash = hash;
+                lastDispatchedElapsedMs = SystemClock.elapsedRealtime();
+            }
+        } catch (Throwable ignored) {
+            // Best effort.
+        }
+    }
+
+    private static void dispatchImageUriLoopbackIngress(Context context, String uriString) {
+        try {
+            if (context == null || uriString == null || uriString.isBlank()) {
+                return;
+            }
+            RuntimeLookup runtimeLookup = webClipboardRuntimeConfig(context);
+            if (runtimeLookup.config == null) {
+                return;
+            }
+            if (!isExpectedPortalWithRetry(runtimeLookup.config)) {
+                return;
+            }
+            Uri uri;
+            try {
+                uri = Uri.parse(uriString);
+            } catch (Throwable ignored) {
+                return;
+            }
+            if (uri == null || !"content".equalsIgnoreCase(uri.getScheme())) {
+                return;
+            }
+            String declaredMime = null;
+            try {
+                declaredMime = context.getContentResolver().getType(uri);
+            } catch (Throwable ignored) {
+                // Fall back to magic-byte sniffing.
+            }
+            dispatchImageUriWithConfig(context, uri, declaredMime, runtimeLookup.config);
+        } catch (Throwable ignored) {
+            // Best effort.
+        }
+    }
+
+    private static void dispatchImageUriWithConfig(Context context, Uri uri, String declaredMime,
+            RuntimeConfig config) {
+        if (context == null || uri == null || config == null) {
+            return;
+        }
+        byte[] imageBytes = readUriBytesBounded(
+                context,
+                uri,
+                WebClipboardMediaStore.MAX_IMAGE_BYTES);
+        if (imageBytes == null || imageBytes.length == 0) {
+            return;
+        }
+        String resolvedMime = WebClipboardMediaStore.detectMimeType(imageBytes, declaredMime);
+        if (resolvedMime == null) {
+            return;
+        }
+        String hash = WebClipboardMediaStore.sha256Hex(imageBytes);
+        long now = SystemClock.elapsedRealtime();
+        if (hash.equals(lastDispatchedHash)
+                && now - lastDispatchedElapsedMs <= IMAGE_DUPLICATE_SUPPRESSION_WINDOW_MS) {
+            return;
+        }
+        String fileName = uri.getLastPathSegment();
+        try {
+            boolean accepted = ClipboardSyncLoopbackIngressClient.submitPhoneClipboardImage(
+                    imageBytes,
+                    resolvedMime,
+                    fileName,
+                    config.port,
+                    config.loopbackIngressToken);
             if (accepted) {
                 lastDispatchedHash = hash;
                 lastDispatchedElapsedMs = SystemClock.elapsedRealtime();
@@ -293,57 +381,59 @@ public final class GboardWebClipboardCaptureBootstrap {
         }
     }
 
-    private static final int MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-
-    private static boolean hasImageContent(Context context, ClipData clipData) {
-        try {
-            if (clipData == null || clipData.getItemCount() <= 0) {
-                return false;
-            }
-            ClipDescription description = clipData.getDescription();
-            if (description != null) {
-                if (description.hasMimeType("image/*")
-                        || description.hasMimeType("image/png")
-                        || description.hasMimeType("image/jpeg")
-                        || description.hasMimeType("image/webp")) {
-                    return true;
-                }
-            }
-            android.net.Uri uri = clipData.getItemAt(0).getUri();
-            if (uri != null && context != null) {
-                String resolvedMime = context.getContentResolver().getType(uri);
-                return resolvedMime != null && resolvedMime.toLowerCase(java.util.Locale.US).startsWith("image/");
-            }
-            return false;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private static android.net.Uri currentClipboardImageUri(ClipData clipData) {
+    private static Uri extractImageClipUri(Context context, ClipData clipData) {
         try {
             if (clipData == null || clipData.getItemCount() <= 0) {
                 return null;
             }
-            return clipData.getItemAt(0).getUri();
+            ClipData.Item item = clipData.getItemAt(0);
+            Uri uri = item == null ? null : item.getUri();
+            if (uri == null || !"content".equalsIgnoreCase(uri.getScheme())) {
+                return null;
+            }
+            String mimeType = resolveImageClipMimeType(context, clipData, uri);
+            return mimeType != null && mimeType.toLowerCase(Locale.US).startsWith("image/")
+                    ? uri
+                    : null;
         } catch (Throwable ignored) {
             return null;
         }
     }
 
-    private static byte[] readImageBytes(Context context, android.net.Uri uri, int maxBytes) {
-        if (context == null || uri == null) {
-            return null;
+    private static String resolveImageClipMimeType(Context context, ClipData clipData, Uri uri) {
+        try {
+            ClipDescription description = clipData == null ? null : clipData.getDescription();
+            if (description != null) {
+                int count = description.getMimeTypeCount();
+                for (int index = 0; index < count; index++) {
+                    String mime = description.getMimeType(index);
+                    if (mime != null && mime.toLowerCase(Locale.US).startsWith("image/")) {
+                        return mime;
+                    }
+                }
+            }
+            if (context != null && uri != null) {
+                String resolved = context.getContentResolver().getType(uri);
+                if (resolved != null && resolved.toLowerCase(Locale.US).startsWith("image/")) {
+                    return resolved;
+                }
+            }
+        } catch (Throwable ignored) {
+            // Best effort.
         }
-        try (java.io.InputStream input = context.getContentResolver().openInputStream(uri)) {
+        return null;
+    }
+
+    private static byte[] readUriBytesBounded(Context context, Uri uri, int maxBytes) {
+        try (InputStream input = context.getContentResolver().openInputStream(uri)) {
             if (input == null) {
                 return null;
             }
-            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int read;
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16_384];
             int total = 0;
-            while ((read = input.read(buffer)) != -1) {
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
                 total += read;
                 if (total > maxBytes) {
                     return null;
@@ -356,18 +446,11 @@ public final class GboardWebClipboardCaptureBootstrap {
         }
     }
 
-    private static String sha256Hex(byte[] bytes) {
+    private static void logWarn(String message, Throwable throwable) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(bytes);
-            StringBuilder builder = new StringBuilder(hash.length * 2);
-            for (byte current : hash) {
-                builder.append(Character.forDigit((current >> 4) & 0xF, 16));
-                builder.append(Character.forDigit(current & 0xF, 16));
-            }
-            return builder.toString();
-        } catch (NoSuchAlgorithmException exception) {
-            return Integer.toHexString(java.util.Arrays.hashCode(bytes));
+            Log.w(TAG, message, throwable);
+        } catch (Throwable ignored) {
+            // android.util.Log is unavailable in local JVM unit tests.
         }
     }
 

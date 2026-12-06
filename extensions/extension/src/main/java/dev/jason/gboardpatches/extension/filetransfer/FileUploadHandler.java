@@ -701,7 +701,7 @@ public final class FileUploadHandler {
             byte[] utf8 = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
             out.write(utf8, 0, utf8.length);
         }
-        return out.toString(StandardCharsets.UTF_8);
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static String truncateUtf8Safe(String value, int maxBytes) {

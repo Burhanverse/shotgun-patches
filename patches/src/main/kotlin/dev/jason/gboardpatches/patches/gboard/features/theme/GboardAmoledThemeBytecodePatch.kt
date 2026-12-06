@@ -16,7 +16,7 @@ import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallEmitt
 import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
-private const val COLOR_GM3_SCRIM_FIELD = "Lrmt;->V:I"
+private const val COLOR_GM3_SCRIM_FIELD = "Lrro;->V:I"
 private const val APPLY_AMOLED_THEME_HELPER = "jasondevApplyAmoledTheme"
 
 internal val gboardAmoledThemeBytecodePatch = bytecodePatch(
@@ -51,7 +51,7 @@ internal fun MutableClass.installAmoledThemeHelper() {
         registerCount = 3,
         body = """
             :try_start_0
-            iget-boolean v0, p0, Lrmt;->a:Z
+            iget-boolean v0, p0, Lrro;->a:Z
 
             if-nez v0, :cond_return
 
@@ -61,7 +61,7 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             if-eqz v0, :cond_return
 
-            iget v1, p0, Lrmt;->Q:I
+            iget v1, p0, Lrro;->Q:I
 
             const/4 v0, 0x0
 
@@ -69,19 +69,9 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->Q:I
+            iput v1, p0, Lrro;->Q:I
 
-            iget v1, p0, Lrmt;->I:I
-
-            const/4 v0, 0x0
-
-            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_ADJUST_COLOR, "v1, v0")}
-
-            move-result v1
-
-            iput v1, p0, Lrmt;->I:I
-
-            iget v1, p0, Lrmt;->R:I
+            iget v1, p0, Lrro;->I:I
 
             const/4 v0, 0x0
 
@@ -89,19 +79,9 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->R:I
+            iput v1, p0, Lrro;->I:I
 
-            iget v1, p0, Lrmt;->S:I
-
-            const/4 v0, 0x0
-
-            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_ADJUST_COLOR, "v1, v0")}
-
-            move-result v1
-
-            iput v1, p0, Lrmt;->S:I
-
-            iget v1, p0, Lrmt;->T:I
+            iget v1, p0, Lrro;->R:I
 
             const/4 v0, 0x0
 
@@ -109,19 +89,9 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->T:I
+            iput v1, p0, Lrro;->R:I
 
-            iget v1, p0, Lrmt;->U:I
-
-            const/4 v0, 0x0
-
-            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_ADJUST_COLOR, "v1, v0")}
-
-            move-result v1
-
-            iput v1, p0, Lrmt;->U:I
-
-            iget v1, p0, Lrmt;->P:I
+            iget v1, p0, Lrro;->S:I
 
             const/4 v0, 0x0
 
@@ -129,9 +99,9 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->P:I
+            iput v1, p0, Lrro;->S:I
 
-            iget v1, p0, Lrmt;->G:I
+            iget v1, p0, Lrro;->T:I
 
             const/4 v0, 0x0
 
@@ -139,9 +109,39 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->G:I
+            iput v1, p0, Lrro;->T:I
 
-            iget v1, p0, Lrmt;->O:I
+            iget v1, p0, Lrro;->U:I
+
+            const/4 v0, 0x0
+
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_ADJUST_COLOR, "v1, v0")}
+
+            move-result v1
+
+            iput v1, p0, Lrro;->U:I
+
+            iget v1, p0, Lrro;->P:I
+
+            const/4 v0, 0x0
+
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_ADJUST_COLOR, "v1, v0")}
+
+            move-result v1
+
+            iput v1, p0, Lrro;->P:I
+
+            iget v1, p0, Lrro;->G:I
+
+            const/4 v0, 0x0
+
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_ADJUST_COLOR, "v1, v0")}
+
+            move-result v1
+
+            iput v1, p0, Lrro;->G:I
+
+            iget v1, p0, Lrro;->O:I
 
             const/4 v0, 0x1
 
@@ -149,29 +149,29 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->O:I
+            iput v1, p0, Lrro;->O:I
 
-            iget v1, p0, Lrmt;->J:I
+            iget v1, p0, Lrro;->J:I
 
-            iget v0, p0, Lrmt;->b:I
-
-            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_BLEND_TEXT_COLOR, "v1, v0")}
-
-            move-result v1
-
-            iput v1, p0, Lrmt;->J:I
-
-            iget v1, p0, Lrmt;->L:I
-
-            iget v0, p0, Lrmt;->b:I
+            iget v0, p0, Lrro;->b:I
 
             ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_BLEND_TEXT_COLOR, "v1, v0")}
 
             move-result v1
 
-            iput v1, p0, Lrmt;->L:I
+            iput v1, p0, Lrro;->J:I
 
-            iget v1, p0, Lrmt;->m:I
+            iget v1, p0, Lrro;->L:I
+
+            iget v0, p0, Lrro;->b:I
+
+            ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_BLEND_TEXT_COLOR, "v1, v0")}
+
+            move-result v1
+
+            iput v1, p0, Lrro;->L:I
+
+            iget v1, p0, Lrro;->m:I
 
             const/4 v0, 0x2
 
@@ -179,17 +179,17 @@ internal fun MutableClass.installAmoledThemeHelper() {
 
             move-result v1
 
-            iput v1, p0, Lrmt;->m:I
+            iput v1, p0, Lrro;->m:I
 
-            iget v1, p0, Lrmt;->n:I
+            iget v1, p0, Lrro;->n:I
 
-            iget v0, p0, Lrmt;->b:I
+            iget v0, p0, Lrro;->b:I
 
             ${RuntimeCallEmitter.invoke(RuntimeCallId.AMOLED_THEME_RUNTIME_BLEND_TEXT_COLOR, "v1, v0")}
 
             move-result v1
 
-            iput v1, p0, Lrmt;->n:I
+            iput v1, p0, Lrro;->n:I
 
             :cond_return
             return-void
