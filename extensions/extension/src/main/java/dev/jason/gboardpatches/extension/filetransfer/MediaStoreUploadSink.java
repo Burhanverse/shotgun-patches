@@ -95,7 +95,10 @@ public final class MediaStoreUploadSink implements UploadSink {
         if (currentPosition != offset) {
             channel.position(offset);
         }
-        channel.write(ByteBuffer.wrap(data, 0, length));
+        ByteBuffer buf = ByteBuffer.wrap(data, 0, length);
+        while (buf.hasRemaining()) {
+            channel.write(buf);
+        }
         currentPosition = offset + length;
     }
 
@@ -112,6 +115,7 @@ public final class MediaStoreUploadSink implements UploadSink {
             return;
         }
         fsync();
+        close();
         ContentResolver resolver = context.getContentResolver();
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.IS_PENDING, 0);

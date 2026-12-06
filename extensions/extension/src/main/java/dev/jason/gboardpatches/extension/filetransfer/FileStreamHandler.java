@@ -201,6 +201,9 @@ public final class FileStreamHandler {
             if (offer.getSize() == 0L) {
                 offer.markCompleted();
                 registry.completeOffer(offer.getToken());
+                if (notificationManager != null) {
+                    notificationManager.onOfferCompleted(offer.getBatchId(), offer.getToken());
+                }
             }
             return;
         }
@@ -209,6 +212,7 @@ public final class FileStreamHandler {
         byte[] array = byteBuffer.array();
         long remaining = bytesToTransfer;
         long lastThrottleUpdateMs = System.currentTimeMillis();
+        long pendingNotifBytes = 0L;
 
         while (remaining > 0L && !isStopped.getAsBoolean()) {
             int toRead = (int) Math.min(remaining, BUFFER_SIZE);
@@ -228,6 +232,7 @@ public final class FileStreamHandler {
 
             currentOffset += read;
             remaining -= read;
+            pendingNotifBytes += read;
 
             long now = System.currentTimeMillis();
             offer.recordBytesServed(read, now);
@@ -238,13 +243,18 @@ public final class FileStreamHandler {
                 if (lockController != null) {
                     lockController.touch();
                 }
-                if (notificationManager != null) {
-                    notificationManager.onBytesServed(offer.getBatchId(), read);
+                if (notificationManager != null && pendingNotifBytes > 0L) {
+                    notificationManager.onBytesServed(offer.getBatchId(), pendingNotifBytes);
+                    pendingNotifBytes = 0L;
                 }
             }
         }
 
         outputStream.flush();
+
+        if (notificationManager != null && pendingNotifBytes > 0L) {
+            notificationManager.onBytesServed(offer.getBatchId(), pendingNotifBytes);
+        }
 
         long finishNow = System.currentTimeMillis();
         activeStream.touch(finishNow);
@@ -253,7 +263,7 @@ public final class FileStreamHandler {
             lockController.touch();
         }
 
-        if (offer.getBytesServed() >= offer.getSize() || currentOffset >= offer.getSize()) {
+        if (remaining == 0L && currentOffset >= offer.getSize() && !isStopped.getAsBoolean()) {
             offer.markCompleted();
             registry.completeOffer(offer.getToken());
             if (notificationManager != null) {

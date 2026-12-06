@@ -24,7 +24,7 @@ public final class FileOfferRegistry {
     private final ConcurrentHashMap<String, Set<String>> batchTokens = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicLong> batchLastActivityMs = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, IncomingOfferRegistry.OfferState> batchConsent = new ConcurrentHashMap<>();
-    private final Set<String> completedTokens = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<String, Long> completedTokens = new ConcurrentHashMap<>();
     private final long idleTimeoutMs;
     private final ScheduledExecutorService sweepExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "FileOfferRegistrySweep");
@@ -113,7 +113,7 @@ public final class FileOfferRegistry {
     }
 
     public boolean isCompleted(String token) {
-        return token != null && completedTokens.contains(token);
+        return token != null && completedTokens.containsKey(token);
     }
 
     public boolean hasBatch(String batchId) {
@@ -189,7 +189,7 @@ public final class FileOfferRegistry {
         if (token == null || token.isBlank()) {
             return;
         }
-        completedTokens.add(token);
+        completedTokens.put(token, System.currentTimeMillis());
         FileOffer offer = offers.remove(token);
         if (offer != null) {
             offer.markCompleted();
@@ -227,6 +227,7 @@ public final class FileOfferRegistry {
                 offer.close();
             }
         }
+        completedTokens.entrySet().removeIf(entry -> nowMs - entry.getValue() > idleTimeoutMs);
     }
 
     public int size() {

@@ -263,7 +263,7 @@ public final class ClipboardSyncWebPortal {
             requestExecutor.shutdownNow();
         }
         fileStreamHandler.abortAll();
-        fileUploadHandler.abortAll();
+        fileUploadHandler.shutdown();
         pairingRateLimiter.clear();
         closeQuietly(serverSocket);
         closeQuietly(httpsServerSocket);
@@ -806,7 +806,8 @@ public final class ClipboardSyncWebPortal {
                 fileStreamHandler.checkStalledStreams(now, 45_000L);
                 fileOfferRegistry.cleanExpiredOffers(now);
                 fileUploadHandler.cleanExpiredSessions(now);
-                incomingOfferRegistry.cleanExpiredOffers(now);
+                incomingOfferRegistry.cleanExpiredOffers(now,
+                        fileUploadHandler.getActiveUploadRegistry()::hasActiveBatch);
                 List<EventClient> clients = snapshotEventClients();
                 if (clients.isEmpty() && !fileStreamHandler.hasActiveStreams() && fileOfferRegistry.size() == 0 && !fileUploadHandler.hasActiveUploads() && incomingOfferRegistry.size() == 0) {
                     stopClientHeartbeatThreadIfIdle();
@@ -963,7 +964,9 @@ public final class ClipboardSyncWebPortal {
                 return;
             }
             if ("POST".equals(request.method) && "/files/upload".equals(request.path)) {
-                ensureClientHeartbeatThreadLocked();
+                synchronized (clientsLock) {
+                    ensureClientHeartbeatThreadLocked();
+                }
                 fileUploadHandler.handleUpload(socket, input, request.headers, this::writeResponse,
                         requestClientId(request));
                 return;
@@ -1100,7 +1103,9 @@ public final class ClipboardSyncWebPortal {
         boolean ask = askReceiveFilesSupplier != null ? askReceiveFilesSupplier.getAsBoolean() : true;
         if (!ask) {
             incomingOfferRegistry.register(batchId, files, totalSize, true);
-            ensureClientHeartbeatThreadLocked();
+            synchronized (clientsLock) {
+                ensureClientHeartbeatThreadLocked();
+            }
             writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
                     "{\"ok\":true,\"state\":\"accepted\"}");
             return;
@@ -1111,7 +1116,9 @@ public final class ClipboardSyncWebPortal {
             return;
         }
         incomingOfferRegistry.register(batchId, files, totalSize, false);
-        ensureClientHeartbeatThreadLocked();
+        synchronized (clientsLock) {
+            ensureClientHeartbeatThreadLocked();
+        }
         FileTransferNotificationManager.getInstance().showOfferNotification(batchId, files, totalSize);
         writeResponse(socket, 200, "OK", "application/json; charset=utf-8",
                 "{\"ok\":true,\"state\":\"pending\"}");
@@ -1865,7 +1872,9 @@ public final class ClipboardSyncWebPortal {
     private void stopClientHeartbeatThreadIfIdle() {
         Thread threadToInterrupt = null;
         synchronized (clientsLock) {
-            if (!eventClients.isEmpty() || fileStreamHandler.hasActiveStreams() || fileOfferRegistry.size() > 0 || fileUploadHandler.hasActiveUploads()) {
+            if (!eventClients.isEmpty() || fileStreamHandler.hasActiveStreams()
+                    || fileOfferRegistry.size() > 0 || fileUploadHandler.hasActiveUploads()
+                    || incomingOfferRegistry.size() > 0) {
                 return;
             }
             Thread existingHeartbeatThread = clientHeartbeatThread;

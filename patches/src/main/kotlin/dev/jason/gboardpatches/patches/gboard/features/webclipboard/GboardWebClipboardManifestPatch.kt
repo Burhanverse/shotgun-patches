@@ -161,7 +161,9 @@ private val WEB_CLIPBOARD_PERMISSIONS = listOf(
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.READ_EXTERNAL_STORAGE",
-    "android.permission.WRITE_EXTERNAL_STORAGE"
+    "android.permission.WRITE_EXTERNAL_STORAGE",
+    "android.permission.WAKE_LOCK",
+    "android.permission.ACCESS_WIFI_STATE"
 )
 
 private const val PATCHES_SETTINGS_ACTIVITY_CLASS =

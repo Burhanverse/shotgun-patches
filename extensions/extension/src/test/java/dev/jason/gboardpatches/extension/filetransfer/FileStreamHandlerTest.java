@@ -437,4 +437,78 @@ public final class FileStreamHandlerTest {
             offer.close();
         }
     }
+
+    @Test
+    public void repeatedRangeRequestsDoNotPrematurelyCompleteOffer() throws Exception {
+        File tempFile = File.createTempFile("stream-repeat", ".bin");
+        tempFile.deleteOnExit();
+        byte[] data = "0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+        try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+            fos.write(data);
+        }
+
+        FileOfferRegistry registry = new FileOfferRegistry();
+        String token = "repeat-range-token";
+        FileChannel channel = FileChannel.open(tempFile.toPath(), StandardOpenOption.READ);
+        FileOffer offer = FileOffer.forTesting(
+                token, channel, "repeat.bin", data.length, "application/octet-stream",
+                "batch-repeat", 1, 1, "", true);
+        registry.register(offer);
+
+        FileStreamHandler handler = new FileStreamHandler();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try (ServerSocket server = new ServerSocket(0)) {
+                CountDownLatch latch = new CountDownLatch(1);
+                new Thread(() -> {
+                    try (Socket accepted = server.accept()) {
+                        handler.handleFileDownload(accepted, token, "bytes=0-7", registry, () -> false);
+                    } catch (Throwable ignored) {
+                    } finally {
+                        latch.countDown();
+                    }
+                }).start();
+                try (Socket client = new Socket("127.0.0.1", server.getLocalPort())) {
+                    HttpResponse resp = readResponse(client);
+                    Assert.assertEquals(206, resp.statusCode);
+                    Assert.assertEquals(8, resp.body.length);
+                }
+                Assert.assertTrue(latch.await(5, TimeUnit.SECONDS));
+            }
+        }
+        Assert.assertFalse(offer.isCompleted());
+        Assert.assertFalse(registry.isCompleted(token));
+        offer.close();
+    }
+
+    @Test
+    public void zeroByteFileCompletesOffer() throws Exception {
+        FileOfferRegistry registry = new FileOfferRegistry();
+        String token = "zero-byte-token";
+        FileOffer offer = FileOffer.forTestingStream(
+                token, new ByteArrayInputStream(new byte[0]), "empty.txt", 0L,
+                "text/plain", "batch-zero", 1, 1, "");
+        registry.register(offer);
+
+        FileStreamHandler handler = new FileStreamHandler();
+        try (ServerSocket server = new ServerSocket(0)) {
+            CountDownLatch latch = new CountDownLatch(1);
+            new Thread(() -> {
+                try (Socket accepted = server.accept()) {
+                    handler.handleFileDownload(accepted, token, null, registry, () -> false);
+                } catch (Throwable ignored) {
+                } finally {
+                    latch.countDown();
+                }
+            }).start();
+            try (Socket client = new Socket("127.0.0.1", server.getLocalPort())) {
+                HttpResponse resp = readResponse(client);
+                Assert.assertEquals(200, resp.statusCode);
+                Assert.assertEquals(0, resp.body.length);
+            }
+            Assert.assertTrue(latch.await(5, TimeUnit.SECONDS));
+        }
+        Assert.assertTrue(offer.isCompleted());
+        Assert.assertTrue(registry.isCompleted(token));
+        offer.close();
+    }
 }

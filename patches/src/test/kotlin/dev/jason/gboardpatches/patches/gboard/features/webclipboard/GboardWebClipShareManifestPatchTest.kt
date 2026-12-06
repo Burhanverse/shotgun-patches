@@ -69,6 +69,8 @@ class GboardWebClipShareManifestPatchTest {
         org.junit.Assert.assertTrue(permissions.contains("android.permission.POST_NOTIFICATIONS"))
         org.junit.Assert.assertTrue(permissions.contains("android.permission.READ_EXTERNAL_STORAGE"))
         org.junit.Assert.assertTrue(permissions.contains("android.permission.WRITE_EXTERNAL_STORAGE"))
+        org.junit.Assert.assertTrue(permissions.contains("android.permission.WAKE_LOCK"))
+        org.junit.Assert.assertTrue(permissions.contains("android.permission.ACCESS_WIFI_STATE"))
 
         val application = manifest.documentElement.childElements("application").first()
         org.junit.Assert.assertEquals("true", application.manifestAndroidAttribute("requestLegacyExternalStorage"))

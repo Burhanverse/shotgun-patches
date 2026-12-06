@@ -1053,10 +1053,16 @@ public final class FileUploadHandlerTest {
             sink.fsync();
             Assert.assertEquals(data.length, sink.getPosition());
             sink.publish();
-            Assert.assertNotNull(sink.getUri());
+            Assert.assertTrue(sink.getUri() == null || !"file".equals(sink.getUri().getScheme()));
+            Assert.assertNotNull(sink.getFinalFile());
+            Assert.assertTrue(sink.getFinalFile().exists());
+            Assert.assertFalse(sink.getPartFile().exists());
         } finally {
             sink.close();
             sink.abort();
+            if (sink.getFinalFile() != null) {
+                sink.getFinalFile().delete();
+            }
         }
     }
 
@@ -1104,6 +1110,235 @@ public final class FileUploadHandlerTest {
                 Assert.assertTrue(response.bodyString().contains("\"status\":\"complete\""));
             }
             Assert.assertTrue(serverLatch.await(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    public void sinkClosedOnPublishAndPartialWriteLoop() throws Exception {
+        ActiveUploadRegistry registry = new ActiveUploadRegistry();
+        AtomicBoolean closedOnPublish = new AtomicBoolean(false);
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+        UploadSink trackingSink = new UploadSink() {
+            @Override
+            public void writeAt(long offset, byte[] data, int length) {
+                written.write(data, 0, length);
+            }
+
+            @Override
+            public void fsync() {
+            }
+
+            @Override
+            public void publish() {
+            }
+
+            @Override
+            public void abort() {
+            }
+
+            @Override
+            public void close() {
+                closedOnPublish.set(true);
+            }
+
+            @Override
+            public long getPosition() {
+                return written.size();
+            }
+        };
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                registry,
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> Long.MAX_VALUE,
+                (name, mime) -> trackingSink,
+                () -> 30);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("content-length", "5");
+        headers.put("x-upload-id", "up-close-check");
+        headers.put("x-file-name", "close.txt");
+        headers.put("x-file-size", "5");
+        headers.put("x-file-offset", "0");
+
+        AtomicBoolean ok = new AtomicBoolean(false);
+        handler.handleUpload(null, new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8)), headers,
+                (s, status, reason, ct, body, extra) -> ok.set(status == 200));
+
+        Assert.assertTrue(ok.get());
+        Assert.assertTrue(closedOnPublish.get());
+    }
+
+    @Test
+    public void unknownSessionWithNonzeroOffsetReturns409() throws Exception {
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                new ActiveUploadRegistry(),
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> Long.MAX_VALUE,
+                (name, mime) -> new TempFileUploadSink(),
+                () -> 30);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("content-length", "5");
+        headers.put("x-upload-id", "up-missing-session");
+        headers.put("x-file-name", "resume.bin");
+        headers.put("x-file-size", "10");
+        headers.put("x-file-offset", "5");
+
+        AtomicBoolean wrote409 = new AtomicBoolean(false);
+        handler.handleUpload(null, new ByteArrayInputStream("world".getBytes(StandardCharsets.UTF_8)), headers,
+                (s, status, reason, ct, body, extra) -> {
+                    if (status == 409 && body.contains("offset_mismatch") && body.contains("\"offset\":0")) {
+                        wrote409.set(true);
+                    }
+                });
+
+        Assert.assertTrue(wrote409.get());
+    }
+
+    @Test
+    public void writeIoEnospcReturns507AndAbortsSession() throws Exception {
+        ActiveUploadRegistry registry = new ActiveUploadRegistry();
+        AtomicBoolean aborted = new AtomicBoolean(false);
+        UploadSink enospcSink = new UploadSink() {
+            @Override
+            public void writeAt(long offset, byte[] data, int length) throws java.io.IOException {
+                throw new java.io.IOException("write failed: ENOSPC (No space left on device)");
+            }
+
+            @Override
+            public void fsync() {
+            }
+
+            @Override
+            public void publish() {
+            }
+
+            @Override
+            public void abort() {
+                aborted.set(true);
+            }
+
+            @Override
+            public void close() {
+            }
+
+            @Override
+            public long getPosition() {
+                return 0;
+            }
+        };
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                registry,
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> Long.MAX_VALUE,
+                (name, mime) -> enospcSink,
+                () -> 30);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("content-length", "5");
+        headers.put("x-upload-id", "up-enospc");
+        headers.put("x-file-name", "full.bin");
+        headers.put("x-file-size", "5");
+        headers.put("x-file-offset", "0");
+
+        AtomicBoolean wrote507 = new AtomicBoolean(false);
+        handler.handleUpload(null, new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8)), headers,
+                (s, status, reason, ct, body, extra) -> {
+                    if (status == 507 && body.contains("insufficient_storage")) {
+                        wrote507.set(true);
+                    }
+                });
+
+        Assert.assertTrue(wrote507.get());
+        Assert.assertTrue(aborted.get());
+        Assert.assertNull(registry.get("up-enospc"));
+    }
+
+    @Test
+    public void hugeFileSizeDoesNotOverflowFreeSpaceCheck() throws Exception {
+        FileUploadHandler handler = new FileUploadHandler(
+                null,
+                new ActiveUploadRegistry(),
+                null,
+                Executors.newSingleThreadScheduledExecutor(),
+                () -> true,
+                () -> 100L * 1024L * 1024L,
+                (name, mime) -> new TempFileUploadSink(),
+                () -> 30);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("content-length", String.valueOf(Long.MAX_VALUE));
+        headers.put("x-upload-id", "up-huge-overflow");
+        headers.put("x-file-name", "huge.bin");
+        headers.put("x-file-size", String.valueOf(Long.MAX_VALUE));
+        headers.put("x-file-offset", "0");
+
+        AtomicBoolean wrote507 = new AtomicBoolean(false);
+        handler.handleUpload(null, new ByteArrayInputStream(new byte[0]), headers,
+                (s, status, reason, ct, body, extra) -> {
+                    if (status == 507 && body.contains("insufficient_storage")) {
+                        wrote507.set(true);
+                    }
+                });
+
+        Assert.assertTrue(wrote507.get());
+    }
+
+    @Test
+    public void sanitizeFileNamePreservesPlusAndCapsAt235Utf8Bytes() {
+        Assert.assertEquals("a+b%20c".contains("%20") ? "a+b c" : "",
+                FileUploadHandler.sanitizeFileName("a+b%20c.txt").replace(".txt", ""));
+        Assert.assertEquals("C++ notes.txt", FileUploadHandler.sanitizeFileName("C++%20notes.txt"));
+
+        StringBuilder emojis = new StringBuilder();
+        for (int i = 0; i < 80; i++) {
+            emojis.append("\uD83D\uDE00");
+        }
+        emojis.append(".txt");
+        String sanitized = FileUploadHandler.sanitizeFileName(emojis.toString());
+        byte[] bytes = sanitized.getBytes(StandardCharsets.UTF_8);
+        Assert.assertTrue(bytes.length <= FileUploadHandler.MAX_FILENAME_BYTES);
+        Assert.assertTrue(sanitized.endsWith(".txt"));
+        for (int i = 0; i < sanitized.length(); i++) {
+            char c = sanitized.charAt(i);
+            if (Character.isHighSurrogate(c)) {
+                Assert.assertTrue(i + 1 < sanitized.length() && Character.isLowSurrogate(sanitized.charAt(i + 1)));
+                i++;
+            } else {
+                Assert.assertFalse(Character.isLowSurrogate(c));
+            }
+        }
+    }
+
+    @Test
+    public void directFileUploadSinkUniqueRenameWithoutOverwrite() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        DirectFileUploadSink sink1 = new DirectFileUploadSink(context, "dup.txt", "u1");
+        DirectFileUploadSink sink2 = new DirectFileUploadSink(context, "dup.txt", "u2");
+        try {
+            sink1.writeAt(0, "one".getBytes(StandardCharsets.UTF_8), 3);
+            sink1.publish();
+            sink2.writeAt(0, "two".getBytes(StandardCharsets.UTF_8), 3);
+            sink2.publish();
+            Assert.assertNotNull(sink1.getFinalFile());
+            Assert.assertNotNull(sink2.getFinalFile());
+            Assert.assertNotEquals(sink1.getFinalFile().getName(), sink2.getFinalFile().getName());
+            Assert.assertTrue(sink1.getFinalFile().exists());
+            Assert.assertTrue(sink2.getFinalFile().exists());
+        } finally {
+            sink1.close();
+            sink2.close();
+            if (sink1.getFinalFile() != null) sink1.getFinalFile().delete();
+            if (sink2.getFinalFile() != null) sink2.getFinalFile().delete();
         }
     }
 }

@@ -2,6 +2,7 @@ package dev.jason.gboardpatches.extension.filetransfer;
 
 import android.content.Context;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.PowerManager;
 import android.util.Log;
 
@@ -20,6 +21,7 @@ public final class FileTransferLockController {
     private final Context context;
     private final AtomicInteger activeStreams = new AtomicInteger(0);
     private final ScheduledExecutorService timeoutExecutor;
+    private final boolean ownsExecutor;
     private ScheduledFuture<?> safetyTimeoutFuture;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -30,12 +32,17 @@ public final class FileTransferLockController {
             Thread t = new Thread(r, "WebClipFileLockTimeout");
             t.setDaemon(true);
             return t;
-        }));
+        }), true);
     }
 
     public FileTransferLockController(Context context, ScheduledExecutorService timeoutExecutor) {
+        this(context, timeoutExecutor, false);
+    }
+
+    private FileTransferLockController(Context context, ScheduledExecutorService timeoutExecutor, boolean ownsExecutor) {
         this.context = context;
         this.timeoutExecutor = timeoutExecutor;
+        this.ownsExecutor = ownsExecutor;
     }
 
     public synchronized void acquire() {
@@ -70,8 +77,21 @@ public final class FileTransferLockController {
                 return;
             }
             lastTouchMs = now;
+            if (wakeLock != null) {
+                try {
+                    wakeLock.acquire(SAFETY_TIMEOUT_MS);
+                } catch (Throwable ignored) {
+                }
+            }
             cancelSafetyTimeout();
             scheduleSafetyTimeout();
+        }
+    }
+
+    public synchronized void shutdown() {
+        releaseAll();
+        if (ownsExecutor && timeoutExecutor != null && !timeoutExecutor.isShutdown()) {
+            timeoutExecutor.shutdownNow();
         }
     }
 
@@ -111,8 +131,10 @@ public final class FileTransferLockController {
             if (wifiLock == null) {
                 WifiManager manager = context.getSystemService(WifiManager.class);
                 if (manager != null) {
-                    wifiLock = manager.createWifiLock(
-                            WifiManager.WIFI_MODE_FULL_HIGH_PERF, "GboardPatches:WebClipWifiLock");
+                    int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                            : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = manager.createWifiLock(mode, "GboardPatches:WebClipWifiLock");
                     wifiLock.setReferenceCounted(false);
                 }
             }

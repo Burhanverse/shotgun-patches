@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import dev.jason.gboardpatches.extension.webclipboard.ClipboardSyncService;
@@ -29,6 +30,11 @@ public final class WebClipShareActivity extends Activity {
     private static final String TAG = "WebClipShareActivity";
     private static final long MAX_STAGED_FILE_SIZE = 500L * 1024L * 1024L;
     private static final long MIN_CACHE_FREE_BYTES = 100L * 1024L * 1024L;
+    private static final ExecutorService DEFAULT_WORKER_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "WebClipShareWorker");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static Executor testingWorkerExecutor;
 
@@ -63,11 +69,7 @@ public final class WebClipShareActivity extends Activity {
         super.onCreate(savedInstanceState);
         workerExecutor = testingWorkerExecutor != null
                 ? testingWorkerExecutor
-                : Executors.newSingleThreadExecutor(r -> {
-                    Thread t = new Thread(r, "WebClipShareWorker");
-                    t.setDaemon(true);
-                    return t;
-                });
+                : DEFAULT_WORKER_EXECUTOR;
 
         handleShare();
     }
@@ -122,16 +124,26 @@ public final class WebClipShareActivity extends Activity {
         List<FileOffer> createdOffers = new ArrayList<>();
         boolean stagingRejected = false;
 
-        for (int i = 0; i < totalCount; i++) {
-            Uri uri = uris.get(i);
-            try {
-                FileOffer offer = processUri(uri, batchId, i, totalCount, defaultMime);
-                if (offer != null) {
-                    createdOffers.add(offer);
+        try {
+            for (int i = 0; i < totalCount; i++) {
+                Uri uri = uris.get(i);
+                try {
+                    FileOffer offer = processUri(uri, batchId, i + 1, totalCount, defaultMime);
+                    if (offer != null) {
+                        createdOffers.add(offer);
+                    }
+                } catch (StagedLimitExceededException e) {
+                    stagingRejected = true;
                 }
-            } catch (StagedLimitExceededException e) {
-                stagingRejected = true;
             }
+        } catch (Throwable throwable) {
+            for (FileOffer offer : createdOffers) {
+                try {
+                    offer.close();
+                } catch (Throwable ignored) {
+                }
+            }
+            throw throwable;
         }
 
         if (createdOffers.isEmpty()) {
@@ -145,6 +157,11 @@ public final class WebClipShareActivity extends Activity {
                         this, "Failed to read files", Toast.LENGTH_SHORT).show());
             }
             return;
+        }
+
+        int finalTotal = createdOffers.size();
+        for (int i = 0; i < finalTotal; i++) {
+            createdOffers.get(i).setBatchPosition(i + 1, finalTotal);
         }
 
         FileOfferRegistry registry = portal.getFileOfferRegistry();
@@ -206,9 +223,9 @@ public final class WebClipShareActivity extends Activity {
         }
 
         File stagedFile = null;
-        if (size <= 0L) {
+        if (size < 0L) {
             long statSize = pfd.getStatSize();
-            if (statSize > 0L) {
+            if (statSize >= 0L) {
                 size = statSize;
             } else {
                 try {
@@ -230,6 +247,11 @@ public final class WebClipShareActivity extends Activity {
                     Log.w(TAG, "Failed to stage file to cache for " + uri, throwable);
                     return null;
                 }
+            }
+        } else if (size == 0L) {
+            long statSize = pfd.getStatSize();
+            if (statSize > 0L) {
+                size = statSize;
             }
         }
 

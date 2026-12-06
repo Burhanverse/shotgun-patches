@@ -13,13 +13,13 @@ import android.provider.MediaStore;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
 
+import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,7 +40,7 @@ public final class FileUploadHandler {
     public static final long FREE_SPACE_MARGIN_BYTES = 50L * 1024L * 1024L;
     public static final long STALL_TIMEOUT_MS = 45_000L;
     public static final int BUFFER_SIZE = 512 * 1024;
-    public static final int MAX_FILENAME_BYTES = 255;
+    public static final int MAX_FILENAME_BYTES = 235;
 
     @FunctionalInterface
     public interface FreeSpaceProvider {
@@ -65,6 +65,7 @@ public final class FileUploadHandler {
     private volatile FileTransferNotificationManager notificationManager;
     private final Semaphore uploadSemaphore = new Semaphore(2);
     private final ScheduledExecutorService scheduledExecutor;
+    private final boolean ownsScheduledExecutor;
     private volatile BooleanSupplier acceptFilesSupplier;
     private volatile BooleanSupplier askReceiveFilesSupplier = () -> true;
     private volatile FreeSpaceProvider freeSpaceProvider;
@@ -80,6 +81,7 @@ public final class FileUploadHandler {
                     t.setDaemon(true);
                     return t;
                 }),
+                true,
                 () -> true,
                 defaultFreeSpaceProvider(),
                 null,
@@ -95,12 +97,34 @@ public final class FileUploadHandler {
             FreeSpaceProvider freeSpaceProvider,
             UploadSinkFactory sinkFactory,
             IntSupplier sdkVersionSupplier) {
+        this(context,
+                activeUploadRegistry,
+                lockController,
+                scheduledExecutor,
+                false,
+                acceptFilesSupplier,
+                freeSpaceProvider,
+                sinkFactory,
+                sdkVersionSupplier);
+    }
+
+    private FileUploadHandler(
+            Context context,
+            ActiveUploadRegistry activeUploadRegistry,
+            FileTransferLockController lockController,
+            ScheduledExecutorService scheduledExecutor,
+            boolean ownsScheduledExecutor,
+            BooleanSupplier acceptFilesSupplier,
+            FreeSpaceProvider freeSpaceProvider,
+            UploadSinkFactory sinkFactory,
+            IntSupplier sdkVersionSupplier) {
         this.context = context;
         this.activeUploadRegistry = activeUploadRegistry != null
                 ? activeUploadRegistry
                 : ActiveUploadRegistry.getInstance();
         this.lockController = lockController;
         this.scheduledExecutor = scheduledExecutor;
+        this.ownsScheduledExecutor = ownsScheduledExecutor;
         this.acceptFilesSupplier = acceptFilesSupplier != null ? acceptFilesSupplier : () -> true;
         this.freeSpaceProvider = freeSpaceProvider != null ? freeSpaceProvider : defaultFreeSpaceProvider();
         this.sinkFactory = sinkFactory;
@@ -370,6 +394,11 @@ public final class FileUploadHandler {
         }
 
         ActiveUploadRegistry.UploadSession session = activeUploadRegistry.get(uploadId);
+        if (session == null && fileOffset > 0L) {
+            writer.write(socket, 409, "Conflict", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"offset_mismatch\",\"offset\":0}", null);
+            return;
+        }
         boolean sessionWriterLocked = false;
         if (session != null) {
             session.abortActiveConnection();
@@ -406,7 +435,8 @@ public final class FileUploadHandler {
         }
 
         long availableBytes = freeSpaceProvider.getAvailableBytes();
-        if (availableBytes < fileSize + FREE_SPACE_MARGIN_BYTES) {
+        if (availableBytes < FREE_SPACE_MARGIN_BYTES
+                || availableBytes - FREE_SPACE_MARGIN_BYTES < contentLength) {
             if (sessionWriterLocked && session != null) {
                 session.releaseWriter();
             }
@@ -426,6 +456,7 @@ public final class FileUploadHandler {
         }
 
         boolean lockAcquired = false;
+        boolean sessionCompleted = false;
         try {
             String expect = header(headers, "expect");
             if ("100-continue".equalsIgnoreCase(expect)) {
@@ -434,7 +465,9 @@ public final class FileUploadHandler {
                 output.flush();
             }
 
-            socket.setSoTimeout(30_000);
+            if (socket != null) {
+                socket.setSoTimeout(30_000);
+            }
             FileTransferLockController currentLockController = lockController;
             if (currentLockController != null) {
                 currentLockController.acquire();
@@ -445,7 +478,7 @@ public final class FileUploadHandler {
                 String mimeType = resolveMimeType(sanitizedName);
                 UploadSink sink;
                 try {
-                    sink = createSink(sanitizedName, mimeType);
+                    sink = createSink(sanitizedName, mimeType, uploadId);
                 } catch (Throwable throwable) {
                     logError("Failed to create upload sink for " + sanitizedName, throwable);
                     boolean isStorage = throwable instanceof IOException
@@ -471,6 +504,11 @@ public final class FileUploadHandler {
             }
             session.setActiveSocket(socket);
 
+            IncomingOfferRegistry currentOfferRegistry = incomingOfferRegistry;
+            if (currentOfferRegistry != null && batchId != null && !batchId.isBlank()) {
+                currentOfferRegistry.touch(batchId, System.currentTimeMillis());
+            }
+
             FileTransferNotificationManager currentNotificationManager = notificationManager;
             if (currentNotificationManager != null) {
                 currentNotificationManager.onUploadStarted(
@@ -491,6 +529,7 @@ public final class FileUploadHandler {
             long currentOffset = fileOffset;
             long remaining = contentLength;
             long lastThrottleUpdateMs = System.currentTimeMillis();
+            boolean writeIoFailed = false;
             try {
                 while (remaining > 0) {
                     int toRead = (int) Math.min(buffer.length, remaining);
@@ -498,7 +537,24 @@ public final class FileUploadHandler {
                     if (read < 0) {
                         break;
                     }
-                    session.getSink().writeAt(currentOffset, buffer, read);
+                    try {
+                        session.getSink().writeAt(currentOffset, buffer, read);
+                    } catch (IOException writeEx) {
+                        writeIoFailed = true;
+                        logError("Failed to write upload chunk for " + sanitizedName, writeEx);
+                        activeUploadRegistry.remove(uploadId);
+                        session.getSink().abort();
+                        if (currentNotificationManager != null) {
+                            currentNotificationManager.onUploadFailed(uploadId, batchId, "Write failed");
+                        }
+                        boolean storageFull = isStorageFullException(writeEx);
+                        int statusCode = storageFull ? 507 : 500;
+                        String statusText = storageFull ? "Insufficient Storage" : "Internal Server Error";
+                        String errorCode = storageFull ? "insufficient_storage" : "write_failed";
+                        writer.write(socket, statusCode, statusText, "application/json; charset=utf-8",
+                                "{\"ok\":false,\"error\":\"" + errorCode + "\"}", null);
+                        break;
+                    }
                     currentOffset += read;
                     remaining -= read;
                     session.setOffset(currentOffset);
@@ -509,6 +565,9 @@ public final class FileUploadHandler {
                         lastThrottleUpdateMs = now;
                         if (currentLockController != null) {
                             currentLockController.touch();
+                        }
+                        if (currentOfferRegistry != null && batchId != null && !batchId.isBlank()) {
+                            currentOfferRegistry.touch(batchId, now);
                         }
                     }
                     if (currentNotificationManager != null) {
@@ -524,12 +583,20 @@ public final class FileUploadHandler {
                 }
             }
 
+            if (writeIoFailed) {
+                return;
+            }
+
             if (currentOffset == fileSize) {
                 session.getSink().publish();
+                sessionCompleted = true;
                 Uri fileUri = session.getSink().getUri();
                 String mimeType = resolveMimeType(session.getFileName());
                 activeUploadRegistry.recordCompletedUpload(uploadId, fileSize);
                 activeUploadRegistry.remove(uploadId);
+                if (currentOfferRegistry != null && batchId != null && !batchId.isBlank()) {
+                    currentOfferRegistry.touch(batchId, System.currentTimeMillis());
+                }
                 if (currentNotificationManager != null) {
                     currentNotificationManager.onUploadCompleted(
                             uploadId, session.getFileName(), batchId, batchIndex, batchTotal, fileUri, mimeType);
@@ -543,6 +610,9 @@ public final class FileUploadHandler {
                 closeQuietly(socket);
             }
         } finally {
+            if (sessionCompleted && session != null) {
+                closeQuietly(session.getSink());
+            }
             if (sessionWriterLocked && session != null) {
                 session.releaseWriter(socket);
             }
@@ -572,13 +642,72 @@ public final class FileUploadHandler {
         activeUploadRegistry.clear();
     }
 
+    public void shutdown() {
+        abortAll();
+        if (ownsScheduledExecutor && scheduledExecutor != null && !scheduledExecutor.isShutdown()) {
+            scheduledExecutor.shutdownNow();
+        }
+    }
+
+    private static boolean isStorageFullException(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            String msg = current.getMessage();
+            if (msg != null) {
+                String lower = msg.toLowerCase(Locale.US);
+                if (lower.contains("enospc") || lower.contains("no space") || lower.contains("storage")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private static String decodePercentRfc3986(String input) {
+        if (input == null || input.indexOf('%') < 0) {
+            return input;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream(input.length());
+        int len = input.length();
+        for (int i = 0; i < len; i++) {
+            char c = input.charAt(i);
+            if (c == '%' && i + 2 < len) {
+                int hi = Character.digit(input.charAt(i + 1), 16);
+                int lo = Character.digit(input.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    out.write((hi << 4) | lo);
+                    i += 2;
+                    continue;
+                }
+            }
+            byte[] utf8 = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
+            out.write(utf8, 0, utf8.length);
+        }
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private static String truncateUtf8Safe(String value, int maxBytes) {
+        if (value == null || value.isEmpty() || maxBytes <= 0) {
+            return "";
+        }
+        int end = value.length();
+        while (end > 0 && value.substring(0, end).getBytes(StandardCharsets.UTF_8).length > maxBytes) {
+            end--;
+            if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))) {
+                end--;
+            }
+        }
+        return value.substring(0, end);
+    }
+
     public static String sanitizeFileName(String rawName) {
         if (rawName == null || rawName.isBlank()) {
             return "file";
         }
         String decoded;
         try {
-            decoded = URLDecoder.decode(rawName, StandardCharsets.UTF_8);
+            decoded = decodePercentRfc3986(rawName);
         } catch (Throwable ignored) {
             decoded = rawName;
         }
@@ -608,19 +737,12 @@ public final class FileUploadHandler {
         if (utf8Bytes.length > MAX_FILENAME_BYTES) {
             int dot = cleaned.lastIndexOf('.');
             String ext = (dot > 0 && dot < cleaned.length() - 1) ? cleaned.substring(dot) : "";
-            if (!ext.isEmpty() && ext.getBytes(StandardCharsets.UTF_8).length < MAX_FILENAME_BYTES) {
+            int extBytes = ext.getBytes(StandardCharsets.UTF_8).length;
+            if (!ext.isEmpty() && extBytes < MAX_FILENAME_BYTES) {
                 String base = cleaned.substring(0, dot);
-                int baseEnd = base.length();
-                while (baseEnd > 0 && (base.substring(0, baseEnd) + ext).getBytes(StandardCharsets.UTF_8).length > MAX_FILENAME_BYTES) {
-                    baseEnd--;
-                }
-                cleaned = (base.substring(0, baseEnd) + ext).trim();
+                cleaned = (truncateUtf8Safe(base, MAX_FILENAME_BYTES - extBytes) + ext).trim();
             } else {
-                int end = cleaned.length();
-                while (end > 0 && cleaned.substring(0, end).getBytes(StandardCharsets.UTF_8).length > MAX_FILENAME_BYTES) {
-                    end--;
-                }
-                cleaned = cleaned.substring(0, end).trim();
+                cleaned = truncateUtf8Safe(cleaned, MAX_FILENAME_BYTES).trim();
             }
             if (cleaned.isEmpty()) {
                 return "file";
@@ -675,7 +797,7 @@ public final class FileUploadHandler {
         }
     }
 
-    private UploadSink createSink(String sanitizedName, String mimeType) throws IOException {
+    private UploadSink createSink(String sanitizedName, String mimeType, String uploadId) throws IOException {
         if (sinkFactory != null) {
             return sinkFactory.create(sanitizedName, mimeType);
         }
@@ -690,7 +812,7 @@ public final class FileUploadHandler {
         } catch (Throwable throwable) {
             logError("MediaStoreUploadSink failed, falling back to DirectFileUploadSink", throwable);
             try {
-                return new DirectFileUploadSink(currentContext, sanitizedName);
+                return new DirectFileUploadSink(currentContext, sanitizedName, uploadId);
             } catch (Throwable directThrowable) {
                 throw new IOException("Sink creation failed: " + throwable.getMessage(), throwable);
             }

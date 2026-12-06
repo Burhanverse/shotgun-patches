@@ -40,6 +40,7 @@ public final class FileTransferNotificationManager {
     private final Map<String, BatchState> activeBatches = new ConcurrentHashMap<>();
     private final Map<String, ReceiveBatchState> activeReceives = new ConcurrentHashMap<>();
     private final Map<String, ReceiveBatch> activeReceiveBatches = new ConcurrentHashMap<>();
+    private final Set<String> activeOfferTags = ConcurrentHashMap.newKeySet();
     private volatile LongSupplier clock = System::currentTimeMillis;
     private volatile Context appContext;
     private volatile FileStreamHandler streamHandler;
@@ -362,7 +363,33 @@ public final class FileTransferNotificationManager {
             }
         }
         activeBatches.clear();
+        activeReceives.clear();
+        activeReceiveBatches.clear();
         cancelProgressNotification();
+        cancelReceiveProgressNotification();
+        Context context = appContext;
+        if (context != null) {
+            try {
+                NotificationManager manager = (NotificationManager)
+                        context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (manager != null) {
+                    for (String tag : activeOfferTags) {
+                        manager.cancel(tag, NOTIFICATION_ID_OFFER);
+                    }
+                    manager.cancel(NOTIFICATION_ID_OFFER);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        activeOfferTags.clear();
+    }
+
+    private static PendingIntent createServicePendingIntent(Context context, int requestCode, Intent intent) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return PendingIntent.getForegroundService(context, requestCode, intent, flags);
+        }
+        return PendingIntent.getService(context, requestCode, intent, flags);
     }
 
     private void publishProgressNotification(BatchState state) {
@@ -408,11 +435,10 @@ public final class FileTransferNotificationManager {
             Intent cancelIntent = new Intent(context, ClipboardSyncService.class);
             cancelIntent.setAction(ClipboardSyncService.ACTION_CANCEL_FILE_TRANSFER);
             cancelIntent.putExtra(ClipboardSyncService.EXTRA_BATCH_ID, state.batchId);
-            PendingIntent pendingCancel = PendingIntent.getService(
+            PendingIntent pendingCancel = createServicePendingIntent(
                     context,
                     state.batchId.hashCode(),
-                    cancelIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    cancelIntent);
 
             Notification.Action cancelAction = new Notification.Action.Builder(
                     0, "Cancel", pendingCancel).build();
@@ -518,11 +544,10 @@ public final class FileTransferNotificationManager {
             if (state.batchId != null) {
                 cancelIntent.putExtra(ClipboardSyncService.EXTRA_BATCH_ID, state.batchId);
             }
-            PendingIntent pendingCancel = PendingIntent.getService(
+            PendingIntent pendingCancel = createServicePendingIntent(
                     context,
                     state.uploadId != null ? state.uploadId.hashCode() : 1024,
-                    cancelIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    cancelIntent);
 
             Notification.Action cancelAction = new Notification.Action.Builder(
                     0, "Cancel", pendingCancel).build();
@@ -640,20 +665,18 @@ public final class FileTransferNotificationManager {
             Intent acceptIntent = new Intent(context, ClipboardSyncService.class);
             acceptIntent.setAction(ClipboardSyncService.ACTION_ACCEPT_FILE_OFFER);
             acceptIntent.putExtra(ClipboardSyncService.EXTRA_BATCH_ID, batchId);
-            PendingIntent pendingAccept = PendingIntent.getService(
+            PendingIntent pendingAccept = createServicePendingIntent(
                     context,
                     batchId != null ? batchId.hashCode() : 1026,
-                    acceptIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    acceptIntent);
 
             Intent declineIntent = new Intent(context, ClipboardSyncService.class);
             declineIntent.setAction(ClipboardSyncService.ACTION_DECLINE_FILE_OFFER);
             declineIntent.putExtra(ClipboardSyncService.EXTRA_BATCH_ID, batchId);
-            PendingIntent pendingDecline = PendingIntent.getService(
+            PendingIntent pendingDecline = createServicePendingIntent(
                     context,
                     (batchId != null ? batchId.hashCode() : 1026) + 1,
-                    declineIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    declineIntent);
 
             Notification.Action acceptAction = new Notification.Action.Builder(
                     0, "Accept", pendingAccept).build();
@@ -662,7 +685,12 @@ public final class FileTransferNotificationManager {
             builder.addAction(acceptAction);
             builder.addAction(declineAction);
 
-            manager.notify(NOTIFICATION_ID_OFFER, builder.build());
+            if (batchId != null && !batchId.isBlank()) {
+                activeOfferTags.add(batchId);
+                manager.notify(batchId, NOTIFICATION_ID_OFFER, builder.build());
+            } else {
+                manager.notify(NOTIFICATION_ID_OFFER, builder.build());
+            }
         } catch (Throwable throwable) {
             Log.w(TAG, "Failed to publish offer notification", throwable);
         }
@@ -677,7 +705,12 @@ public final class FileTransferNotificationManager {
             NotificationManager manager = (NotificationManager)
                     context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager != null) {
-                manager.cancel(NOTIFICATION_ID_OFFER);
+                if (batchId != null && !batchId.isBlank()) {
+                    activeOfferTags.remove(batchId);
+                    manager.cancel(batchId, NOTIFICATION_ID_OFFER);
+                } else {
+                    manager.cancel(NOTIFICATION_ID_OFFER);
+                }
             }
         } catch (Throwable throwable) {
             Log.w(TAG, "Failed to cancel offer notification", throwable);

@@ -305,7 +305,7 @@ public class FileTransferNotificationManagerTest {
                 Collections.singletonList(new IncomingOfferRegistry.FileInfo("document.pdf", 2048L)),
                 2048L);
 
-        Notification notification = shadowNm.getNotification(FileTransferNotificationManager.NOTIFICATION_ID_OFFER);
+        Notification notification = shadowNm.getNotification("batch-offer-1", FileTransferNotificationManager.NOTIFICATION_ID_OFFER);
         assertTrue(notification != null);
         assertEquals("Incoming file from PC", notification.extras.getString(Notification.EXTRA_TITLE));
         assertTrue(notification.extras.getString(Notification.EXTRA_TEXT).contains("document.pdf"));
@@ -315,6 +315,6 @@ public class FileTransferNotificationManagerTest {
         assertEquals("Decline", notification.actions[1].title.toString());
 
         manager.dismissOfferNotification("batch-offer-1");
-        assertNull(shadowNm.getNotification(FileTransferNotificationManager.NOTIFICATION_ID_OFFER));
+        assertNull(shadowNm.getNotification("batch-offer-1", FileTransferNotificationManager.NOTIFICATION_ID_OFFER));
     }
 }

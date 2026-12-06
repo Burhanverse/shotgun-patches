@@ -193,6 +193,18 @@ public final class ActiveUploadRegistry {
         return sessions.remove(uploadId);
     }
 
+    public boolean hasActiveBatch(String batchId) {
+        if (batchId == null || batchId.isBlank()) {
+            return false;
+        }
+        for (UploadSession session : sessions.values()) {
+            if (batchId.equals(session.getBatchId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized List<UploadSession> abortAndRemoveBatch(String batchId) {
         if (batchId == null || batchId.isBlank()) {
             return Collections.emptyList();

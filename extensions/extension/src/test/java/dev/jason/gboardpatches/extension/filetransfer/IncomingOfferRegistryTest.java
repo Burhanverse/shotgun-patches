@@ -59,5 +59,24 @@ public final class IncomingOfferRegistryTest {
         }
         Assert.assertTrue(registry.size() <= IncomingOfferRegistry.MAX_OFFERS);
     }
+
+    @Test
+    public void acceptedOfferStaysAliveWhileTouchedOrActive() {
+        IncomingOfferRegistry registry = new IncomingOfferRegistry();
+        registry.register("batch-ttl", Collections.singletonList(new IncomingOfferRegistry.FileInfo("a.bin", 10L)), 10L, true);
+        IncomingOfferRegistry.IncomingOffer offer = registry.get("batch-ttl");
+        Assert.assertNotNull(offer);
+
+        long after11Min = offer.createdAtMs + 11 * 60 * 1000L;
+        registry.cleanExpiredOffers(after11Min, id -> true);
+        Assert.assertNotNull(registry.get("batch-ttl"));
+
+        registry.touch("batch-ttl", after11Min);
+        registry.cleanExpiredOffers(after11Min + 60_000L, id -> false);
+        Assert.assertNotNull(registry.get("batch-ttl"));
+
+        registry.cleanExpiredOffers(after11Min + 11 * 60 * 1000L, id -> false);
+        Assert.assertNull(registry.get("batch-ttl"));
+    }
 }
 

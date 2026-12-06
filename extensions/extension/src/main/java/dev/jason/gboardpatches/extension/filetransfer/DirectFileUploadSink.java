@@ -10,10 +10,14 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.util.UUID;
 
 public final class DirectFileUploadSink implements UploadSink {
     private final Context context;
-    private final File file;
+    private final File targetDir;
+    private final String requestedFileName;
+    private final File partFile;
+    private File finalFile;
     private final RandomAccessFile raf;
     private final FileChannel channel;
     private long currentPosition;
@@ -21,20 +25,59 @@ public final class DirectFileUploadSink implements UploadSink {
     private Uri scannedUri;
 
     public DirectFileUploadSink(Context context, String fileName) throws IOException {
+        this(context, fileName, UUID.randomUUID().toString());
+    }
+
+    public DirectFileUploadSink(Context context, String fileName, String uploadId) throws IOException {
         if (context == null) {
             throw new IOException("Context is null");
         }
         this.context = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        File targetDir = resolveTargetDirectory(this.context);
-        if (targetDir == null) {
+        this.targetDir = resolveTargetDirectory(this.context);
+        if (this.targetDir == null) {
             throw new IOException("No writable directory available");
         }
-        if (!targetDir.exists() && !targetDir.mkdirs()) {
-            throw new IOException("Failed to create target directory: " + targetDir.getAbsolutePath());
+        if (!this.targetDir.exists() && !this.targetDir.mkdirs()) {
+            throw new IOException("Failed to create target directory: " + this.targetDir.getAbsolutePath());
         }
-        this.file = new File(targetDir, fileName);
-        this.raf = new RandomAccessFile(this.file, "rw");
+        this.requestedFileName = (fileName != null && !fileName.isBlank()) ? fileName : "file";
+        String safeUploadId = sanitizeUploadId(uploadId);
+        this.partFile = new File(this.targetDir, "." + safeUploadId + ".part");
+        this.raf = new RandomAccessFile(this.partFile, "rw");
         this.channel = this.raf.getChannel();
+    }
+
+    private static String sanitizeUploadId(String uploadId) {
+        if (uploadId == null || uploadId.isBlank()) {
+            return UUID.randomUUID().toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < uploadId.length() && sb.length() < 64; i++) {
+            char c = uploadId.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+                sb.append(c);
+            } else {
+                sb.append('_');
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : UUID.randomUUID().toString();
+    }
+
+    private static File resolveUniqueFinalFile(File dir, String fileName) {
+        File candidate = new File(dir, fileName);
+        if (!candidate.exists()) {
+            return candidate;
+        }
+        int dot = fileName.lastIndexOf('.');
+        String stem = (dot > 0 && dot < fileName.length() - 1) ? fileName.substring(0, dot) : fileName;
+        String ext = (dot > 0 && dot < fileName.length() - 1) ? fileName.substring(dot) : "";
+        for (int i = 1; i <= 1000; i++) {
+            File next = new File(dir, stem + " (" + i + ")" + ext);
+            if (!next.exists()) {
+                return next;
+            }
+        }
+        return new File(dir, stem + " (" + UUID.randomUUID().toString().substring(0, 8) + ")" + ext);
     }
 
     private static File resolveTargetDirectory(Context context) {
@@ -77,7 +120,10 @@ public final class DirectFileUploadSink implements UploadSink {
         if (currentPosition != offset) {
             channel.position(offset);
         }
-        channel.write(ByteBuffer.wrap(data, 0, length));
+        ByteBuffer buf = ByteBuffer.wrap(data, 0, length);
+        while (buf.hasRemaining()) {
+            channel.write(buf);
+        }
         currentPosition = offset + length;
     }
 
@@ -94,10 +140,16 @@ public final class DirectFileUploadSink implements UploadSink {
             return;
         }
         fsync();
+        close();
+        File target = resolveUniqueFinalFile(targetDir, requestedFileName);
+        if (!partFile.renameTo(target)) {
+            throw new IOException("Failed to rename part file to " + target.getName());
+        }
+        this.finalFile = target;
         try {
             MediaScannerConnection.scanFile(
                     context,
-                    new String[]{file.getAbsolutePath()},
+                    new String[]{finalFile.getAbsolutePath()},
                     null,
                     (path, uri) -> {
                         if (uri != null) {
@@ -115,9 +167,9 @@ public final class DirectFileUploadSink implements UploadSink {
             close();
         } catch (Throwable ignored) {
         }
-        if (!published && file != null && file.exists()) {
+        if (!published && partFile != null && partFile.exists()) {
             try {
-                file.delete();
+                partFile.delete();
             } catch (Throwable ignored) {
             }
         }
@@ -143,9 +195,14 @@ public final class DirectFileUploadSink implements UploadSink {
 
     @Override
     public synchronized Uri getUri() {
-        if (scannedUri != null) {
-            return scannedUri;
-        }
-        return Uri.fromFile(file);
+        return scannedUri;
+    }
+
+    public synchronized File getFinalFile() {
+        return finalFile;
+    }
+
+    public File getPartFile() {
+        return partFile;
     }
 }

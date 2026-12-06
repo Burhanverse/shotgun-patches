@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 public final class IncomingOfferRegistry {
     public static final long EXPIRY_MS = 120_000L;
@@ -38,6 +39,7 @@ public final class IncomingOfferRegistry {
         public final List<FileInfo> files;
         public final long totalSize;
         public final long createdAtMs;
+        private volatile long lastActivityMs;
         private volatile OfferState state;
         private final Map<String, Integer> claimedSlots = new HashMap<>();
         private final Set<Integer> usedSlots = new HashSet<>();
@@ -51,7 +53,18 @@ public final class IncomingOfferRegistry {
             this.files = files != null ? Collections.unmodifiableList(new ArrayList<>(files)) : Collections.emptyList();
             this.totalSize = totalSize;
             this.createdAtMs = createdAtMs;
+            this.lastActivityMs = createdAtMs;
             this.state = initialState != null ? initialState : OfferState.PENDING;
+        }
+
+        public void touch(long nowMs) {
+            if (nowMs > this.lastActivityMs) {
+                this.lastActivityMs = nowMs;
+            }
+        }
+
+        public long getLastActivityMs() {
+            return lastActivityMs;
         }
 
         public OfferState getState(long nowMs) {
@@ -165,12 +178,28 @@ public final class IncomingOfferRegistry {
         if (offer == null) {
             return false;
         }
-        OfferState state = offer.getState(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        OfferState state = offer.getState(now);
         if (state == OfferState.PENDING) {
             offer.setState(OfferState.ACCEPTED);
+            offer.touch(now);
             return true;
         }
-        return state == OfferState.ACCEPTED;
+        if (state == OfferState.ACCEPTED) {
+            offer.touch(now);
+            return true;
+        }
+        return false;
+    }
+
+    public void touch(String batchId, long nowMs) {
+        if (batchId == null || batchId.isBlank()) {
+            return;
+        }
+        IncomingOffer offer = offers.get(batchId);
+        if (offer != null) {
+            offer.touch(nowMs);
+        }
     }
 
     public boolean decline(String batchId) {
@@ -187,14 +216,21 @@ public final class IncomingOfferRegistry {
     }
 
     public void cleanExpiredOffers(long nowMs) {
+        cleanExpiredOffers(nowMs, id -> false);
+    }
+
+    public void cleanExpiredOffers(long nowMs, Predicate<String> hasActiveUpload) {
         Iterator<Map.Entry<String, IncomingOffer>> it = offers.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, IncomingOffer> entry = it.next();
             IncomingOffer offer = entry.getValue();
             OfferState state = offer.getState(nowMs);
-            if (state == OfferState.EXPIRED && (nowMs - offer.createdAtMs > 10 * 60 * 1000L)) {
+            if ((state == OfferState.EXPIRED || state == OfferState.DECLINED)
+                    && (nowMs - offer.createdAtMs > 10 * 60 * 1000L)) {
                 it.remove();
-            } else if ((state == OfferState.ACCEPTED || state == OfferState.DECLINED) && (nowMs - offer.createdAtMs > 10 * 60 * 1000L)) {
+            } else if (state == OfferState.ACCEPTED
+                    && (nowMs - offer.lastActivityMs > 10 * 60 * 1000L)
+                    && (hasActiveUpload == null || !hasActiveUpload.test(entry.getKey()))) {
                 it.remove();
             }
         }

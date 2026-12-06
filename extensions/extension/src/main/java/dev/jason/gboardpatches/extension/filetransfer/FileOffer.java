@@ -19,8 +19,8 @@ public final class FileOffer implements Closeable {
     private final long size;
     private final String mimeType;
     private final String batchId;
-    private final int index;
-    private final int total;
+    private int index;
+    private int total;
     private final String targetClientId;
     private final boolean seekable;
     private final File stagedFile;
@@ -88,6 +88,11 @@ public final class FileOffer implements Closeable {
         this.seekable = seekable;
         this.stagedFile = stagedFile;
         this.lastActivityMs = new AtomicLong(System.currentTimeMillis());
+    }
+
+    public void setBatchPosition(int index, int total) {
+        this.index = Math.max(0, index);
+        this.total = Math.max(1, total);
     }
 
     public static FileOffer fromParcelFileDescriptor(

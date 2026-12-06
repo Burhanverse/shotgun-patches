@@ -79,6 +79,7 @@ public final class ClipboardSyncService extends Service {
     private ClipboardManager.OnPrimaryClipChangedListener serviceClipboardListener;
     private ScreenshotCaptureObserver serviceScreenshotObserver;
     private ClipboardSyncWebPortal webPortal;
+    private volatile FileTransferLockController currentLockController;
     private int currentPortalPort;
     private boolean currentPairingRequired;
     private String currentPairingCode = WebClipboardPreferences.DEFAULT_PAIRING_CODE;
@@ -393,6 +394,7 @@ public final class ClipboardSyncService extends Service {
         try {
             portal.start();
             FileTransferLockController lockController = new FileTransferLockController(this);
+            currentLockController = lockController;
             FileTransferNotificationManager notificationManager = FileTransferNotificationManager.getInstance();
             notificationManager.init(this);
             notificationManager.setFileStreamHandler(portal.getFileStreamHandler());
@@ -445,6 +447,8 @@ public final class ClipboardSyncService extends Service {
 
     private void stopWebPortal() {
         ClipboardSyncWebPortal portal = webPortal;
+        FileTransferLockController lockController = currentLockController;
+        currentLockController = null;
         Log.i(TAG, LOG_PREFIX + " stopWebPortal"
                 + " current=" + describePortal(portal)
                 + ", active=" + describePortal(activePortal));
@@ -456,6 +460,9 @@ public final class ClipboardSyncService extends Service {
         currentPairingRequired = false;
         currentPairingCode = WebClipboardPreferences.DEFAULT_PAIRING_CODE;
         currentLoopbackIngressToken = WebClipboardPreferences.DEFAULT_LOOPBACK_INGRESS_TOKEN;
+        if (lockController != null) {
+            lockController.shutdown();
+        }
         if (portal != null) {
             portal.stop();
         }
