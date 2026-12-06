@@ -1,3 +1,24 @@
+## [4.2.0-dev.1](https://github.com/Burhanverse/shotgun-patches/compare/v4.1.0-dev.2...v4.2.0-dev.1) (2026-12-06)
+
+> [!WARNING]
+> **Alpha Test Build**: This is an experimental alpha pre-release (`4.2.0-dev.1`) updating support to Gboard `18.8.3` with merged upstream features and full fork feature preservation. It may contain bugs or breaking changes.
+>
+> **Alpha 測試版本警告**: 此版本為實驗性測試預覽版（v4.2.0-dev.1），更新支援 Gboard `18.8.3` 並整合上游新功能，同時完整保留分支專屬功能。可能包含不穩定因素或潛在問題，歡迎測試並回報回饋！
+
+### ✨ New Features & Upstream Sync
+
+* **Gboard 18.8.3 Support:** merged `upstream/dev` through `v5.0.0-dev.1` with updated Morphe Patcher 2.6.0/2.8.0 compatibility and Gboard `18.8.3.1022711984-release-arm64-v8a` bindings.
+* **Upstream Features Added:** Emoji Kitchen Browse, Snippets & Scripts panel, Second Toolbar Row, Hide Long-Press Accents & Kept Accented Letters, Gboard Personal Data Backup/Restore, Clipboard Select All, Shift + Backspace Forward Delete, Rambler Auto Stop, Keypress Vibration Intensity, Settings Search, 11 additional settings languages, Spacebar Logo custom images & sizing, Custom Package Name support, and Web Clipboard image lightbox (`/media/`, `/clipboard-image`, `/clear`).
+* **Fork Features Ported to 18.8.3:** ported **AMOLED Pure Black Theme & Monet Keys** (`Lrro;`), **Shotgun Keyboard** & **Hyperspeed Typing Animation** (`qmd`/`qey`/`SoftKeyDef.d`), **Spacebar Logo Monet color**, **Package Rename** (`Shotgun` default), and full **Web Clipboard File Transfer** + JSON/SSE image sync + `ScreenshotCaptureObserver`.
+* **Compatibility Fix:** replaced API 33 `ByteArrayOutputStream.toString(Charset)` in `FileUploadHandler` for full Android 8.0+ (`minSdk 26`) compatibility.
+
+### ✨ 新功能與上游同步
+
+* **Gboard 18.8.3 支援:** 整合上游 `upstream/dev` 至 `v5.0.0-dev.1`，更新 Morphe Patcher 2.6.0/2.8.0 相容性並支援 Gboard `18.8.3.1022711984-release-arm64-v8a`。
+* **整合上游新功能:** 新增 Emoji Kitchen 瀏覽、Snippets & Scripts 面板、第二列工具列、隱藏長按重音與保留字元預設、Gboard 個人資料備份還原、剪貼簿全選、Shift + Backspace 向前刪除、Rambler 自動停止、按鍵震動強度、設定搜尋、新增 11 種設定介面語言、空白鍵圖示自訂圖片與大小調整、自訂套件名稱，以及網頁剪貼簿圖片燈箱（`/media/`、`/clipboard-image`、`/clear`）。
+* **分支專屬功能完整移植至 18.8.3:** 完整移植 **AMOLED 純黑主題與 Monet 按鍵**（`Lrro;`）、**散彈槍音效鍵盤**與**極速輸入動畫**（`qmd`/`qey`/`SoftKeyDef.d`）、**空白鍵 Monet 動態色**、**套件重新命名預設 `Shotgun`**，以及完整**網頁剪貼簿檔案傳輸**、JSON/SSE 圖片同步與 `ScreenshotCaptureObserver`。
+* **相容性修復:** 修正 `FileUploadHandler` 中需 API 33 的 `ByteArrayOutputStream.toString(Charset)` 呼叫，確保完整支援 Android 8.0+（`minSdk 26`）。
+
 ## [4.1.0-dev.2](https://github.com/Burhanverse/shotgun-patches/compare/v4.1.0-dev.1...v4.1.0-dev.2) (2026-12-06)
 
 > [!WARNING]
