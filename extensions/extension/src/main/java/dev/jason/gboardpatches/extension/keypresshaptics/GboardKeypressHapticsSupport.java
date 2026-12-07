@@ -14,12 +14,25 @@ public final class GboardKeypressHapticsSupport {
         public final boolean hasVibrator;
         public final boolean hasAmplitudeControl;
         public final boolean supportsPrimitiveClick;
+        public final boolean supportsPrimitiveTick;
+        public final boolean supportsPrimitiveQuickRise;
+        public final boolean supportsPrimitiveSpin;
 
         public Capabilities(boolean hasVibrator, boolean hasAmplitudeControl,
                 boolean supportsPrimitiveClick) {
+            this(hasVibrator, hasAmplitudeControl, supportsPrimitiveClick,
+                    false, false, false);
+        }
+
+        public Capabilities(boolean hasVibrator, boolean hasAmplitudeControl,
+                boolean supportsPrimitiveClick, boolean supportsPrimitiveTick,
+                boolean supportsPrimitiveQuickRise, boolean supportsPrimitiveSpin) {
             this.hasVibrator = hasVibrator;
             this.hasAmplitudeControl = hasAmplitudeControl;
             this.supportsPrimitiveClick = supportsPrimitiveClick;
+            this.supportsPrimitiveTick = supportsPrimitiveTick;
+            this.supportsPrimitiveQuickRise = supportsPrimitiveQuickRise;
+            this.supportsPrimitiveSpin = supportsPrimitiveSpin;
         }
     }
 
@@ -63,11 +76,20 @@ public final class GboardKeypressHapticsSupport {
                 return new Capabilities(false, false, false);
             }
             boolean hasAmplitudeControl = vibrator.hasAmplitudeControl();
-            boolean supportsPrimitiveClick = sdkInt >= Build.VERSION_CODES.R
-                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            boolean api30 = sdkInt >= Build.VERSION_CODES.R
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+            boolean supportsPrimitiveClick = api30 && vibrator.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_CLICK);
+            boolean supportsPrimitiveTick = api30 && vibrator.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_TICK);
+            boolean supportsPrimitiveQuickRise = api30 && vibrator.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_QUICK_RISE);
+            boolean supportsPrimitiveSpin = sdkInt >= Build.VERSION_CODES.S
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     && vibrator.areAllPrimitivesSupported(
-                            VibrationEffect.Composition.PRIMITIVE_CLICK);
-            return new Capabilities(true, hasAmplitudeControl, supportsPrimitiveClick);
+                            VibrationEffect.Composition.PRIMITIVE_SPIN);
+            return new Capabilities(true, hasAmplitudeControl, supportsPrimitiveClick,
+                    supportsPrimitiveTick, supportsPrimitiveQuickRise, supportsPrimitiveSpin);
         } catch (Throwable unavailable) {
             return new Capabilities(false, false, false);
         }

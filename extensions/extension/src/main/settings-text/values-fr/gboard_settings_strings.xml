@@ -1242,4 +1242,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Préréglages de langue</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Remplir la liste à partir d\'une ou plusieurs langues courantes</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Appliquer</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Haptique du mode Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Augmente progressivement la force et la cadence des vibrations avec l’animation Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Nécessite Android 14 ou version ultérieure.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Activez l’animation de frappe ultra-rapide ci-dessus pour activer l’haptique Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Nécessite le contrôle d’intensité des vibrations (Outils du clavier). Utilisez l’action rapide ci-dessus pour activer les deux.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Activer le moteur et l’haptique Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">Le contrôle d’intensité est désactivé. Touchez pour activer les deux.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Intensité haptique Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Contrôle l’amplification du mode Flow par rapport au curseur d’intensité Gboard.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Par défaut</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Haptique du mode Flow</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Active (renforcement %1$d%%). Régler dans Disposition du clavier &gt; Animation de frappe ultra-rapide.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Désactivée. Régler dans Disposition du clavier &gt; Animation de frappe ultra-rapide.</string>
 </resources>

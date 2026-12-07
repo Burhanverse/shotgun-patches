@@ -1239,4 +1239,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">言語プリセット</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">よく使われる言語から残す文字をまとめて入力</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">適用</string>
+    <string name="gboard_patches_flow_mode_haptics_title">フローモード触覚連動</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">フローモードのアニメーションに合わせて、キー振動の強さとテンポを段階的に高めます。</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Android 14 以降が必要です。</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">有効にするには上の超高速タイピングアニメーションをオンにしてください。</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">「キー操作時の振動強度コントロール」（キーボードツール）が必要です。上のクイック操作で両方をオンにできます。</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">振動エンジンとフロー触覚を両方オンにする</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">キー操作時の振動強度コントロールがオフです。タップして両方をオンにします。</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">フロー触覚の強さ</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Gboard の振動強度スライダーに対するフローモードのブースト量を調整します。</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">デフォルト</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">フローモード触覚連動</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">有効（%1$d%% ブースト）。キーボードレイアウト &gt; 超高速タイピングアニメーションで設定。</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">オフ。キーボードレイアウト &gt; 超高速タイピングアニメーションで設定。</string>
 </resources>

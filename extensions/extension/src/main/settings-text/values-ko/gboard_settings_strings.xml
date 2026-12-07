@@ -1239,4 +1239,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">언어 프리셋</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">자주 쓰는 언어 하나 이상에서 유지할 문자 채우기</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">적용</string>
+    <string name="gboard_patches_flow_mode_haptics_title">플로우 모드 햅틱 연동</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">플로우 모드 애니메이션에 맞춰 키 진동 강도와 리듬을 점진적으로 높입니다.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Android 14 이상이 필요합니다.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">플로우 모드 햅틱을 사용하려면 위의 초고속 타이핑 애니메이션을 켜세요.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">키 누름 진동 강도 제어(키보드 도구)가 필요합니다. 위의 빠른 작업으로 둘 다 켤 수 있습니다.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">진동 엔진 및 플로우 햅틱 켜기</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">키 누름 진동 강도 제어가 꺼져 있습니다. 탭하여 둘 다 켜세요.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">플로우 햅틱 강도</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Gboard 진동 강도 슬라이더 대비 플로우 모드의 부스트 정도를 조절합니다.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">기본값</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">플로우 모드 햅틱 연동</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">사용 중(%1$d%% 부스트). 키보드 레이아웃 &gt; 초고속 타이핑 애니메이션에서 설정.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">꺼짐. 키보드 레이아웃 &gt; 초고속 타이핑 애니메이션에서 설정.</string>
 </resources>

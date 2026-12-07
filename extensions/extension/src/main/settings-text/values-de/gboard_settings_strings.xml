@@ -1242,4 +1242,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Sprachvorlagen</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Liste aus einer oder mehreren gängigen Sprachen füllen</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Übernehmen</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Flow-Modus-Haptik</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Steigert Vibrationsstärke und Taktung schrittweise passend zur Flow-Modus-Animation.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Erfordert Android 14 oder neuer.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Aktiviere oben die Hyperspeed-Tipp-Animation, um Flow-Modus-Haptik zu nutzen.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Erfordert die Steuerung der Vibrationsstärke bei Tastendruck (Tastatur-Tools). Nutze die Schnellaktion oben, um beides zu aktivieren.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Tasten-Haptik-Engine &amp; Flow-Haptik aktivieren</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">Die Steuerung der Vibrationsstärke ist aus. Tippen aktiviert beides.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Flow-Haptik-Intensität</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Steuert, wie stark der Flow-Modus die Vibration relativ zum Gboard-Regler verstärkt.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Standard</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Flow-Modus-Haptik</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Aktiv (%1$d%% Verstärkung). Konfiguration unter Tastaturlayout &gt; Hyperspeed-Tipp-Animation.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Aus. Konfiguration unter Tastaturlayout &gt; Hyperspeed-Tipp-Animation.</string>
 </resources>

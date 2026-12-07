@@ -1239,4 +1239,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Bộ ngôn ngữ mẫu</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Điền nhanh danh sách từ một hoặc nhiều ngôn ngữ phổ biến</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Áp dụng</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Phản hồi xúc giác Chế độ Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Tăng dần lực rung phím và nhịp độ đồng bộ với hiệu ứng Chế độ Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Yêu cầu Android 14 trở lên.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Hãy bật Hiệu ứng gõ siêu tốc ở trên để dùng phản hồi xúc giác Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Cần bật Điều chỉnh cường độ rung khi nhấn phím (Công cụ bàn phím). Chạm thao tác nhanh ở trên để bật cả hai.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Bật động cơ phím &amp; xúc giác Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">Điều chỉnh cường độ rung khi nhấn phím đang tắt. Chạm để bật cả hai.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Cường độ xúc giác Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Điều chỉnh mức tăng lực rung của Chế độ Flow so với thanh trượt Gboard.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Mặc định</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Phản hồi xúc giác Chế độ Flow</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Đang bật (tăng %1$d%%). Cấu hình tại Bố cục bàn phím &gt; Hiệu ứng gõ siêu tốc.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Đang tắt. Cấu hình tại Bố cục bàn phím &gt; Hiệu ứng gõ siêu tốc.</string>
 </resources>

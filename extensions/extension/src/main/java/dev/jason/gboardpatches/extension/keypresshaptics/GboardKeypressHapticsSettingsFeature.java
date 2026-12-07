@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import dev.jason.gboardpatches.extension.R;
+import dev.jason.gboardpatches.extension.flowmode.GboardFlowModeSettings;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesIcons;
 import dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsContract;
@@ -124,10 +125,25 @@ public final class GboardKeypressHapticsSettingsFeature
                             () -> GboardKeypressHapticsEngine.playSampleSequence(
                                     context, configuredBackend));
 
+            boolean flowAnim = GboardFlowModeSettings.readEnabled(context);
+            boolean flowHaptics = GboardFlowModeSettings.readHapticsEnabled(context);
+            int flowIntensity = GboardFlowModeSettings.readHapticsIntensity(context);
+            String flowStatusSummary = (Boolean.TRUE.equals(setting) && flowAnim && flowHaptics)
+                    ? String.format(
+                            java.util.Locale.getDefault(),
+                            text(context, R.string.gboard_patches_keypress_haptics_flow_status_active),
+                            flowIntensity)
+                    : text(context, R.string.gboard_patches_keypress_haptics_flow_status_inactive);
+            GboardPatchesSettingsContract.InfoRow flowStatusRow =
+                    new GboardPatchesSettingsContract.InfoRow(
+                            text(context, R.string.gboard_patches_keypress_haptics_flow_status_title),
+                            flowStatusSummary,
+                            true);
+
             return new GboardPatchesSettingsContract.Screen(title, badge, title, summary,
                     Collections.emptyList(),
                     Collections.singletonList(new GboardPatchesSettingsContract.Section(section,
-                            Arrays.asList(toggleRow, backendRow, testRow))),
+                            Arrays.asList(toggleRow, backendRow, testRow, flowStatusRow))),
                     GboardPatchesSettingsContract.RefreshPolicy.none(),
                     GboardPatchesSettingsContract.PanelStyle.FLAT);
         } catch (Throwable unavailable) {

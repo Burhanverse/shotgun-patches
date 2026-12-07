@@ -1242,4 +1242,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Dil ön ayarları</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Bir veya daha fazla yaygın dilden listeyi doldurun</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Uygula</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Flow Modu dokunsal geri bildirimi</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Flow Modu animasyonuyla uyumlu olarak tuş titreşim gücünü ve temposunu kademeli artırır.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Android 14 veya üzerini gerektirir.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Flow dokunsal geri bildirimini kullanmak için yukarıdan Hiper Hızlı Yazma Animasyonunu açın.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Tuşa basma titreşim şiddeti kontrolünü (Klavye Araçları) gerektirir. İkisini de açmak için yukarıdaki hızlı eylemi kullanın.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Tuş motorunu ve Flow dokunsalını aç</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">Tuşa basma titreşim şiddeti kontrolü şu anda kapalı. İkisini de açmak için dokunun.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Flow dokunsal yoğunluğu</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Flow Modunun Gboard güç kaydırıcısına göre titreşimi ne kadar artıracağını belirler.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Varsayılan</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Flow Modu dokunsal geri bildirimi</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Etkin (%%%1$d artış). Klavye Düzeni &gt; Hiper Hızlı Yazma Animasyonu altından yapılandırın.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Kapalı. Klavye Düzeni &gt; Hiper Hızlı Yazma Animasyonu altından yapılandırın.</string>
 </resources>

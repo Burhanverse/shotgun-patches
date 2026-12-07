@@ -2,6 +2,7 @@ package dev.jason.gboardpatches.extension.flowmode;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
@@ -34,9 +35,22 @@ public final class GboardFlowModeRuntime {
     private static final Map<Object, State> STATES = new WeakHashMap<>();
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
+    private static final Object PREF_LOCK = new Object();
     private static volatile Context applicationContext;
     private static volatile WeakReference<InputMethodService> lastKnownService =
             new WeakReference<>(null);
+    private static volatile Boolean cachedEnabled;
+    private static volatile SharedPreferences observedPreferences;
+    private static final SharedPreferences.OnSharedPreferenceChangeListener PREF_LISTENER =
+            (preferences, key) -> {
+                if (key == null || GboardFlowModeSettings.PREF_KEY_ENABLED.equals(key)) {
+                    boolean enabled = GboardFlowModeSettings.readEnabled(preferences);
+                    cachedEnabled = enabled;
+                    if (!enabled) {
+                        GboardFlowHapticsState.clear();
+                    }
+                }
+            };
 
     private GboardFlowModeRuntime() {
     }
@@ -231,7 +245,8 @@ public final class GboardFlowModeRuntime {
                 return false;
             }
 
-            if (!GboardFlowModeSettings.readEnabled(context)) {
+            if (!isEnabledCached(context)) {
+                GboardFlowHapticsState.clear();
                 return false;
             }
 
@@ -265,20 +280,19 @@ public final class GboardFlowModeRuntime {
             }
 
             final State currentState = state;
+            currentState.activeService = service;
             boolean wasFlowing = state.detector.isFlowing();
             boolean flowing = state.detector.onKey(effectiveCode, SystemClock.elapsedRealtimeNanos());
 
             MAIN_HANDLER.removeCallbacks(state.inactivityReset);
             if (flowing) {
-                MAIN_HANDLER.post(() -> {
-                    try {
-                        show(service, currentState);
-                    } catch (Throwable t) {
-                        currentState.detector.reset();
-                        hide(currentState);
-                    }
-                });
+                GboardFlowHapticsState.publish(
+                        true,
+                        state.detector.flowLevel(),
+                        SystemClock.elapsedRealtime());
+                MAIN_HANDLER.post(state.showTask);
             } else if (wasFlowing) {
+                GboardFlowHapticsState.clear();
                 hide(currentState);
             }
             MAIN_HANDLER.postDelayed(state.inactivityReset, INACTIVITY_TIMEOUT_MS);
@@ -340,8 +354,74 @@ public final class GboardFlowModeRuntime {
         return null;
     }
 
+    public static void onSettingsChanged(Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            SharedPreferences preferences = GboardPatchesSettings.preferencesOrNull(context);
+            if (preferences != null) {
+                ensureListener(preferences);
+                boolean enabled = GboardFlowModeSettings.readEnabled(preferences);
+                cachedEnabled = enabled;
+                if (!enabled) {
+                    GboardFlowHapticsState.clear();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static void resetForTest() {
+        synchronized (PREF_LOCK) {
+            if (observedPreferences != null) {
+                try {
+                    observedPreferences.unregisterOnSharedPreferenceChangeListener(PREF_LISTENER);
+                } catch (Throwable ignored) {
+                }
+            }
+            observedPreferences = null;
+            cachedEnabled = null;
+        }
+        GboardFlowHapticsState.clear();
+    }
+
+    private static boolean isEnabledCached(Context context) {
+        Boolean cached = cachedEnabled;
+        if (cached != null) {
+            return cached;
+        }
+        SharedPreferences preferences = GboardPatchesSettings.preferencesOrNull(context);
+        if (preferences == null) {
+            return false;
+        }
+        ensureListener(preferences);
+        boolean enabled = GboardFlowModeSettings.readEnabled(preferences);
+        cachedEnabled = enabled;
+        return enabled;
+    }
+
+    private static void ensureListener(SharedPreferences preferences) {
+        if (observedPreferences == preferences) {
+            return;
+        }
+        synchronized (PREF_LOCK) {
+            if (observedPreferences != preferences) {
+                if (observedPreferences != null) {
+                    try {
+                        observedPreferences.unregisterOnSharedPreferenceChangeListener(PREF_LISTENER);
+                    } catch (Throwable ignored) {
+                    }
+                }
+                observedPreferences = preferences;
+                preferences.registerOnSharedPreferenceChangeListener(PREF_LISTENER);
+            }
+        }
+    }
+
     private static void hide(State state) {
         if (state == null) return;
+        GboardFlowHapticsState.clear();
         MAIN_HANDLER.removeCallbacks(state.inactivityReset);
         GboardFlowModeOverlay overlay = state.overlay.get();
         state.overlay = new WeakReference<>(null);
@@ -473,8 +553,23 @@ public final class GboardFlowModeRuntime {
     private static final class State {
         final GboardFlowModeDetector detector = new GboardFlowModeDetector();
         WeakReference<GboardFlowModeOverlay> overlay = new WeakReference<>(null);
+        volatile InputMethodService activeService;
+        final Runnable showTask = () -> {
+            InputMethodService service = activeService;
+            if (service == null) {
+                return;
+            }
+            try {
+                show(service, this);
+            } catch (Throwable t) {
+                detector.reset();
+                GboardFlowHapticsState.clear();
+                hide(this);
+            }
+        };
         final Runnable inactivityReset = () -> {
             detector.reset();
+            GboardFlowHapticsState.clear();
             hide(this);
         };
         double transparency = 0.65;

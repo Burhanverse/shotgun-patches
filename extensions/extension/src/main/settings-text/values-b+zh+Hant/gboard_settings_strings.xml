@@ -1315,4 +1315,17 @@
     <string name="gboard_patches_shotgun_keyboard_test_pump_summary">播放散彈槍上膛音效範例</string>
     <string name="gboard_patches_shotgun_keyboard_error_title">無法載入散彈槍音效設定</string>
     <string name="gboard_patches_shotgun_keyboard_error_summary">目前無法載入這項功能的設定。</string>
+    <string name="gboard_patches_flow_mode_haptics_title">心流模式觸覺連動</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">隨心流模式動畫同步增強按鍵震動強度並加快節奏。</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">需要 Android 14 或更新版本。</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">請先開啟上方的超高速打字動畫以啟用心流模式觸覺連動。</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">需要先開啟「按鍵震動力度控制」（鍵盤工具）。請點擊上方快捷操作同時開啟兩者。</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">同時開啟按鍵震動引擎與心流觸覺</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">按鍵震動力度控制目前為關閉狀態，點擊即可同時開啟兩項功能。</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">心流觸覺強度</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">控制心流模式相對於 Gboard 震動強度滑桿的增強幅度。</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">預設</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">心流模式觸覺連動</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">已啟用（增強 %1$d%%）。請至「鍵盤版面配置 &gt; 超高速打字動畫」調整。</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">已關閉。請至「鍵盤版面配置 &gt; 超高速打字動畫」設定。</string>
 </resources>

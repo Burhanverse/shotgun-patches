@@ -2,11 +2,16 @@ package dev.jason.gboardpatches.extension.flowmode;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.util.Log;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import dev.jason.gboardpatches.extension.R;
+import dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsEngine;
+import dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsRuntime;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesFeatureAvailability;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesIcons;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
@@ -88,11 +93,23 @@ public final class GboardFlowModeSettingsFeature
             if (host == null || host.getContext() == null) {
                 return buildErrorScreen();
             }
-            SharedPreferences preferences = GboardPatchesSettings.preferences(host.getContext());
+            Context context = host.getContext();
+            SharedPreferences preferences = GboardPatchesSettings.preferences(context);
             GboardFlowModeSettings.ensureDefault(preferences);
+            boolean animationEnabled = GboardFlowModeSettings.readEnabled(preferences);
+            boolean engineEnabled = Boolean.TRUE.equals(
+                    GboardPatchesSettings.readKeypressHapticsEnabled(context));
+            boolean flowHapticsEnabled = GboardFlowModeSettings.readHapticsEnabled(preferences);
+            int flowIntensity = GboardFlowModeSettings.readHapticsIntensity(preferences);
             return buildScreenForState(
-                    GboardFlowModeSettings.readEnabled(preferences),
-                    enabled -> GboardFlowModeSettings.writeEnabled(preferences, enabled));
+                    host,
+                    context,
+                    preferences,
+                    Build.VERSION.SDK_INT,
+                    animationEnabled,
+                    engineEnabled,
+                    flowHapticsEnabled,
+                    flowIntensity);
         } catch (Throwable throwable) {
             try {
                 Log.w(TAG, "Failed to render hyperspeed typing animation settings", throwable);
@@ -120,6 +137,100 @@ public final class GboardFlowModeSettingsFeature
                                 enabled,
                                 toggleAction,
                                 buildPreview())))),
+                GboardPatchesSettingsContract.RefreshPolicy.none(),
+                GboardPatchesSettingsContract.PanelStyle.FLAT);
+    }
+
+    GboardPatchesSettingsContract.Screen buildScreenForState(
+            GboardPatchesSettingsContract.FeatureHost host,
+            Context context,
+            SharedPreferences preferences,
+            int sdkInt,
+            boolean animationEnabled,
+            boolean engineEnabled,
+            boolean flowHapticsEnabled,
+            int flowIntensity) {
+        boolean apiSupported = sdkInt >= GboardKeypressHapticsEngine.MIN_ENGINE_SDK;
+        List<GboardPatchesSettingsContract.Row> rows = new ArrayList<>();
+
+        rows.add(new GboardPatchesSettingsContract.ToggleRow(
+                enabledTitle,
+                enabledSummary,
+                true,
+                animationEnabled,
+                enabled -> {
+                    GboardFlowModeSettings.writeEnabled(context, preferences, enabled);
+                    GboardPatchesSettingsContract.refresh(host);
+                },
+                buildPreview()));
+
+        if (apiSupported && animationEnabled && !engineEnabled) {
+            rows.add(new GboardPatchesSettingsContract.CommandRow(
+                    text(context, R.string.gboard_patches_flow_mode_haptics_enable_both_title),
+                    text(context, R.string.gboard_patches_flow_mode_haptics_enable_both_summary),
+                    true,
+                    () -> {
+                        GboardPatchesSettings.writeKeypressHapticsEnabled(context, true);
+                        GboardFlowModeSettings.writeHapticsEnabled(preferences, true);
+                        GboardKeypressHapticsRuntime.onSettingsChanged(context);
+                        GboardPatchesSettingsContract.refresh(host);
+                    }));
+        }
+
+        String hapticsSummary;
+        if (!apiSupported) {
+            hapticsSummary = text(context, R.string.gboard_patches_flow_mode_haptics_requires_api34);
+        } else if (!animationEnabled) {
+            hapticsSummary = text(context, R.string.gboard_patches_flow_mode_haptics_requires_animation);
+        } else if (!engineEnabled) {
+            hapticsSummary = text(context, R.string.gboard_patches_flow_mode_haptics_requires_engine);
+        } else {
+            hapticsSummary = text(context, R.string.gboard_patches_flow_mode_haptics_summary);
+        }
+
+        boolean hapticsToggleEnabled = apiSupported && animationEnabled && engineEnabled;
+        rows.add(new GboardPatchesSettingsContract.ToggleRow(
+                text(context, R.string.gboard_patches_flow_mode_haptics_title),
+                hapticsSummary,
+                hapticsToggleEnabled,
+                flowHapticsEnabled,
+                enabled -> {
+                    GboardFlowModeSettings.writeHapticsEnabled(preferences, enabled);
+                    GboardKeypressHapticsRuntime.onSettingsChanged(context);
+                    GboardPatchesSettingsContract.refresh(host);
+                }));
+
+        boolean sliderEnabled = hapticsToggleEnabled && flowHapticsEnabled;
+        GboardPatchesSettingsContract.SliderRow intensityRow =
+                new GboardPatchesSettingsContract.SliderRow(
+                        text(context, R.string.gboard_patches_flow_mode_haptics_intensity_title),
+                        text(context, R.string.gboard_patches_flow_mode_haptics_intensity_summary),
+                        sliderEnabled,
+                        flowIntensity,
+                        GboardFlowModeSettings.MIN_HAPTICS_INTENSITY,
+                        GboardFlowModeSettings.MAX_HAPTICS_INTENSITY,
+                        GboardFlowModeSettings.STEP_HAPTICS_INTENSITY,
+                        "%",
+                        value -> {
+                            GboardFlowModeSettings.writeHapticsIntensity(preferences, value);
+                            GboardKeypressHapticsRuntime.onSettingsChanged(context);
+                        });
+        intensityRow.setDefaultValue(
+                GboardFlowModeSettings.DEFAULT_HAPTICS_INTENSITY,
+                text(context, R.string.gboard_patches_flow_mode_haptics_intensity_reset));
+        intensityRow.setPreviewAction(
+                value -> GboardKeypressHapticsEngine.playFlowPreviewSequence(context, value));
+        rows.add(intensityRow);
+
+        return new GboardPatchesSettingsContract.Screen(
+                entryTitle,
+                headerBadge,
+                entryTitle,
+                "",
+                Collections.emptyList(),
+                Collections.singletonList(new GboardPatchesSettingsContract.Section(
+                        sectionTitle,
+                        rows)),
                 GboardPatchesSettingsContract.RefreshPolicy.none(),
                 GboardPatchesSettingsContract.PanelStyle.FLAT);
     }

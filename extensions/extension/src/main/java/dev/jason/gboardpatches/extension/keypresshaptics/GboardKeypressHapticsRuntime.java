@@ -3,7 +3,10 @@ package dev.jason.gboardpatches.extension.keypresshaptics;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.SystemClock;
 import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
+import dev.jason.gboardpatches.extension.flowmode.GboardFlowHapticsState;
+import dev.jason.gboardpatches.extension.flowmode.GboardFlowModeSettings;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
 
 /** Selected-only flag and keypress-haptics runtime callbacks. Fail-safe on every error. */
@@ -12,10 +15,21 @@ public final class GboardKeypressHapticsRuntime {
     private static final class ConfigSnapshot {
         final boolean enabled;
         final GboardKeypressHapticsBackend backend;
+        final boolean flowAnimationEnabled;
+        final boolean flowHapticsEnabled;
+        final int flowHapticsIntensity;
 
-        ConfigSnapshot(boolean enabled, GboardKeypressHapticsBackend backend) {
+        ConfigSnapshot(
+                boolean enabled,
+                GboardKeypressHapticsBackend backend,
+                boolean flowAnimationEnabled,
+                boolean flowHapticsEnabled,
+                int flowHapticsIntensity) {
             this.enabled = enabled;
             this.backend = backend;
+            this.flowAnimationEnabled = flowAnimationEnabled;
+            this.flowHapticsEnabled = flowHapticsEnabled;
+            this.flowHapticsIntensity = flowHapticsIntensity;
         }
     }
 
@@ -27,7 +41,10 @@ public final class GboardKeypressHapticsRuntime {
             (preferences, key) -> {
                 if (key == null
                         || GboardKeypressHapticsSettings.PREF_KEY_ENABLED.equals(key)
-                        || GboardKeypressHapticsSettings.PREF_KEY_BACKEND.equals(key)) {
+                        || GboardKeypressHapticsSettings.PREF_KEY_BACKEND.equals(key)
+                        || GboardFlowModeSettings.PREF_KEY_ENABLED.equals(key)
+                        || GboardFlowModeSettings.PREF_KEY_HAPTICS_ENABLED.equals(key)
+                        || GboardFlowModeSettings.PREF_KEY_HAPTICS_INTENSITY.equals(key)) {
                     refreshFromPreferences(preferences);
                 }
             };
@@ -74,6 +91,10 @@ public final class GboardKeypressHapticsRuntime {
     }
 
     static boolean playKeypressHaptic(Context context, int strengthLevel, int sdkInt) {
+        return playKeypressHaptic(context, strengthLevel, sdkInt, SystemClock.elapsedRealtime());
+    }
+
+    static boolean playKeypressHaptic(Context context, int strengthLevel, int sdkInt, long nowMs) {
         if (sdkInt < GboardKeypressHapticsEngine.MIN_ENGINE_SDK) {
             return false;
         }
@@ -87,6 +108,17 @@ public final class GboardKeypressHapticsRuntime {
                 return false;
             }
             engine.setBackend(snapshot.backend);
+            if (snapshot.flowHapticsEnabled && snapshot.flowAnimationEnabled) {
+                try {
+                    float flowLevel = GboardFlowHapticsState.readDecayedLevel(nowMs);
+                    if (flowLevel > 0f) {
+                        return engine.vibrateWithFlow(
+                                strengthLevel, flowLevel, snapshot.flowHapticsIntensity, nowMs);
+                    }
+                } catch (Throwable ignored) {
+                    // Fall back to standard keypress haptics.
+                }
+            }
             return engine.vibrate(strengthLevel);
         } catch (Throwable unavailable) {
             return false;
@@ -151,7 +183,10 @@ public final class GboardKeypressHapticsRuntime {
         if (preferences == null) {
             return new ConfigSnapshot(
                     GboardKeypressHapticsSettings.DEFAULT_ENABLED,
-                    GboardKeypressHapticsSettings.DEFAULT_BACKEND);
+                    GboardKeypressHapticsSettings.DEFAULT_BACKEND,
+                    GboardFlowModeSettings.DEFAULT_ENABLED,
+                    GboardFlowModeSettings.DEFAULT_HAPTICS_ENABLED,
+                    GboardFlowModeSettings.DEFAULT_HAPTICS_INTENSITY);
         }
         ensureListener(preferences);
         return refreshFromPreferences(preferences);
@@ -179,7 +214,11 @@ public final class GboardKeypressHapticsRuntime {
     private static ConfigSnapshot refreshFromPreferences(SharedPreferences preferences) {
         boolean enabled = GboardKeypressHapticsSettings.readEnabled(preferences);
         GboardKeypressHapticsBackend backend = GboardKeypressHapticsSettings.readBackend(preferences);
-        ConfigSnapshot next = new ConfigSnapshot(enabled, backend);
+        boolean flowAnim = GboardFlowModeSettings.readEnabled(preferences);
+        boolean flowHaptics = GboardFlowModeSettings.readHapticsEnabled(preferences);
+        int flowIntensity = GboardFlowModeSettings.readHapticsIntensity(preferences);
+        ConfigSnapshot next = new ConfigSnapshot(
+                enabled, backend, flowAnim, flowHaptics, flowIntensity);
         cachedSnapshot = next;
         GboardKeypressHapticsEngine engine = cachedEngine;
         if (engine != null) {

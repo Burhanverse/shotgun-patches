@@ -18,6 +18,8 @@ public final class GboardFlowModeDetector {
 
     private long last, lastSpace;
     private int spaces;
+    private int flowStreakKeys;
+    private float flowLevel;
     private boolean regularSpaces = true, flowing;
     private long threshold = FALLBACK_NANOS;
 
@@ -33,6 +35,8 @@ public final class GboardFlowModeDetector {
         intervalCount = 0;
         intervalSum = 0;
         spaces = 0;
+        flowStreakKeys = 0;
+        flowLevel = 0f;
         regularSpaces = true;
         flowing = false;
     }
@@ -43,6 +47,14 @@ public final class GboardFlowModeDetector {
 
     public synchronized int pairCount() {
         return intervalCount;
+    }
+
+    public synchronized float flowLevel() {
+        return flowLevel;
+    }
+
+    public synchronized int flowStreakKeys() {
+        return flowStreakKeys;
     }
 
     public synchronized boolean onKey(int keyCode, long now) {
@@ -101,6 +113,18 @@ public final class GboardFlowModeDetector {
             }
 
             flowing = intervalCount >= MIN_PAIRS && intervalSum / intervalCount < effective;
+            if (flowing) {
+                flowStreakKeys++;
+                double avgMs = (intervalSum / (double) intervalCount) / 1_000_000.0;
+                double effMs = effective / 1_000_000.0;
+                double speedScore = clamp01((effMs - avgMs) / Math.max(1.0, effMs - 65.0));
+                double streakScore = clamp01(flowStreakKeys / 24.0);
+                double target = clamp01(0.20 + 0.45 * speedScore + 0.35 * streakScore);
+                flowLevel = (float) (flowLevel <= 0f ? target : (0.70 * flowLevel + 0.30 * target));
+            } else {
+                flowStreakKeys = 0;
+                flowLevel = 0f;
+            }
         } else if (lastSpace != 0) {
             if (now - lastSpace > SPACE_NANOS) {
                 reset();
@@ -110,6 +134,11 @@ public final class GboardFlowModeDetector {
 
         last = now;
         return flowing;
+    }
+
+    private static double clamp01(double value) {
+        if (!Double.isFinite(value) || value <= 0.0) return 0.0;
+        return Math.min(1.0, value);
     }
 
     public static boolean isBoundary(int code) {

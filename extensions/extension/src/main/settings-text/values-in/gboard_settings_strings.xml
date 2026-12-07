@@ -1239,4 +1239,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Preset bahasa</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Isi daftar dari satu atau beberapa bahasa umum</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Terapkan</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Haptik Mode Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Meningkatkan kekuatan dan irama getaran tombol secara bertahap seiring animasi Mode Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Memerlukan Android 14 atau lebih baru.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Aktifkan Animasi Mengetik Super Cepat di atas untuk mengaktifkan haptik Mode Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Memerlukan Kontrol intensitas getaran tombol (Alat Keyboard). Gunakan tindakan cepat di atas untuk mengaktifkan keduanya.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Aktifkan mesin tombol &amp; haptik Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">Kontrol intensitas getaran tombol saat ini mati. Ketuk untuk mengaktifkan keduanya.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Intensitas haptik Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Mengatur seberapa kuat Mode Flow meningkatkan getaran relatif terhadap penggeser Gboard.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Default</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Haptik Mode Flow</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Aktif (peningkatan %1$d%%). Atur di Tata Letak Keyboard &gt; Animasi Mengetik Super Cepat.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Nonaktif. Atur di Tata Letak Keyboard &gt; Animasi Mengetik Super Cepat.</string>
 </resources>

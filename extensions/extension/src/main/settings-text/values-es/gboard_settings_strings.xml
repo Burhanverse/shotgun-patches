@@ -1242,4 +1242,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Preajustes de idioma</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Rellenar la lista desde uno o más idiomas comunes</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Aplicar</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Háptica del modo Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Aumenta gradualmente la intensidad y el ritmo de la vibración al compás de la animación.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Requiere Android 14 o superior.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Activa arriba la animación de escritura hiperrápida para usar la háptica de Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Requiere el control de intensidad de vibración al pulsar teclas (Herramientas). Usa la acción rápida de arriba para activar ambos.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Activar motor de teclas y háptica Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">El control de intensidad está desactivado. Toca para activar ambos.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Intensidad háptica de Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Controla cuánto potencia el modo Flow la vibración respecto al deslizador de Gboard.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Predeterminado</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Háptica del modo Flow</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Activa (refuerzo del %1$d%%). Configúralo en Diseño del teclado &gt; Animación de escritura hiperrápida.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Desactivada. Configúralo en Diseño del teclado &gt; Animación de escritura hiperrápida.</string>
 </resources>

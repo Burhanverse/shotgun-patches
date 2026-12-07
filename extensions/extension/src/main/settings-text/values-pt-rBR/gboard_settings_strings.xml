@@ -1242,4 +1242,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Predefinições de idioma</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Preencher a lista a partir de um ou mais idiomas comuns</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Aplicar</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Háptica do Modo Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Aumenta gradualmente a força e o ritmo da vibração das teclas em sincronia com a animação Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Requer Android 14 ou superior.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Ative a animação de digitação hiper-rápida acima para usar a háptica do Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Requer o controle de intensidade de vibração ao tocar (Ferramentas). Use a ação rápida acima para ativar ambos.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Ativar motor de teclas e háptica Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">O controle de intensidade está desativado. Toque para ativar ambos.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Intensidade háptica do Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Controla o quanto o Modo Flow reforça a vibração em relação ao controle deslizante do Gboard.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">Padrão</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Háptica do Modo Flow</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Ativa (reforço de %1$d%%). Configure em Layout do teclado &gt; Animação de digitação hiper-rápida.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Desativada. Configure em Layout do teclado &gt; Animação de digitação hiper-rápida.</string>
 </resources>

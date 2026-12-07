@@ -109,10 +109,11 @@ public final class GboardKeypressHapticsSettingsFeatureTest {
         var screen = feature.buildScreen(host);
         assertEquals(1, screen.getSections().size());
         var items = screen.getSections().get(0).getItems();
-        assertEquals(3, items.size());
+        assertEquals(4, items.size());
         assertTrue(items.get(0) instanceof GboardPatchesSettingsContract.ToggleRow);
         assertTrue(items.get(1) instanceof GboardPatchesSettingsContract.SelectorRow);
         assertTrue(items.get(2) instanceof GboardPatchesSettingsContract.CommandRow);
+        assertTrue(items.get(3) instanceof GboardPatchesSettingsContract.InfoRow);
         var toggle = (GboardPatchesSettingsContract.ToggleRow) items.get(0);
         assertNotNull(toggle.getSummary());
         assertTrue(toggle.getSummary().toString().contains("\n"));

@@ -1248,4 +1248,17 @@
     <string name="gboard_patches_hide_long_press_accents_presets_title">Языковые наборы</string>
     <string name="gboard_patches_hide_long_press_accents_presets_summary">Заполнить список буквами из одного или нескольких языков</string>
     <string name="gboard_patches_hide_long_press_accents_presets_apply">Применить</string>
+    <string name="gboard_patches_flow_mode_haptics_title">Тактильный отклик Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_summary">Постепенно усиливает вибрацию и ускоряет ритм нажатий синхронно с анимацией Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_api34">Требуется Android 14 или новее.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_animation">Включите гиперскоростную анимацию набора выше, чтобы использовать тактильный отклик Flow.</string>
+    <string name="gboard_patches_flow_mode_haptics_requires_engine">Требуется регулировка силы виброотклика клавиш (Инструменты клавиатуры). Нажмите быстрое действие выше, чтобы включить оба параметра.</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_title">Включить движок клавиш и отклик Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_enable_both_summary">Регулировка силы виброотклика отключена. Нажмите, чтобы включить оба параметра.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_title">Интенсивность отклика Flow</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_summary">Определяет усиление вибрации в режиме Flow относительно ползунка Gboard.</string>
+    <string name="gboard_patches_flow_mode_haptics_intensity_reset">По умолчанию</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_title">Тактильный отклик Flow</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_active">Активно (усиление %1$d%%). Настройка: Раскладка клавиатуры &gt; Гиперскоростная анимация набора.</string>
+    <string name="gboard_patches_keypress_haptics_flow_status_inactive">Выкл. Настройка: Раскладка клавиатуры &gt; Гиперскоростная анимация набора.</string>
 </resources>

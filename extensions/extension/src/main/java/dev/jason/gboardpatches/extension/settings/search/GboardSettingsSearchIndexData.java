@@ -218,6 +218,8 @@ final class GboardSettingsSearchIndexData {
             {25, R.string.gboard_patches_spacebar_logo_size_title, R.string.gboard_patches_spacebar_logo_size_summary, 0},
             {26, R.string.gboard_patches_flow_mode_title, R.string.gboard_patches_flow_mode_summary, 1},
             {26, R.string.gboard_patches_flow_mode_enabled_title, R.string.gboard_patches_flow_mode_enabled_summary, 0},
+            {26, R.string.gboard_patches_flow_mode_haptics_title, R.string.gboard_patches_flow_mode_haptics_requires_api34, 0},
+            {26, R.string.gboard_patches_flow_mode_haptics_intensity_title, R.string.gboard_patches_flow_mode_haptics_intensity_summary, 0},
             {27, R.string.gboard_patches_close_proactive_suggestions_title, 0, 1},
             {28, R.string.gboard_patches_latin_globe_title, R.string.gboard_patches_latin_globe_summary, 1},
             {28, R.string.gboard_patches_latin_globe_enabled_title, R.string.gboard_patches_latin_globe_enabled_summary, 0},
