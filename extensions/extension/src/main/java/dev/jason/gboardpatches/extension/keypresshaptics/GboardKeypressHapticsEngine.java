@@ -9,6 +9,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.Log;
 import androidx.annotation.RequiresApi;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Capability-routed keypress haptic engine for Android 14+ (API 34+).
@@ -135,6 +136,7 @@ public final class GboardKeypressHapticsEngine {
     private boolean rushArmed = true;
     private final long[] dutySlots = new long[GboardFlowHapticsConstants.DUTY_SLOTS];
     private long dutySlotHeadSecond = -1L;
+    private final AtomicBoolean failureLogged = new AtomicBoolean(false);
 
     public static GboardKeypressHapticsEngine create(Context context) {
         Vibrator vibrator = GboardKeypressHapticsSupport.resolveDefaultVibrator(context);
@@ -869,8 +871,19 @@ public final class GboardKeypressHapticsEngine {
         try {
             vibrator.vibrate(effect, touchAttributes);
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            logFailureOnce("dispatchEffect", error);
             return false;
+        }
+    }
+
+    private void logFailureOnce(String stage, Throwable error) {
+        if (failureLogged.compareAndSet(false, true)) {
+            try {
+                Log.w(LOG_TAG, "Keypress haptics failure in " + stage, error);
+            } catch (Throwable ignored) {
+                // Logging must never interfere with keypress haptics.
+            }
         }
     }
 

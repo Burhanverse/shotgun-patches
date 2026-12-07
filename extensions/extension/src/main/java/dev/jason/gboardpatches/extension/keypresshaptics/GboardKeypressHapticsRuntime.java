@@ -4,10 +4,12 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.Log;
 import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 import dev.jason.gboardpatches.extension.flowmode.GboardFlowHapticsState;
 import dev.jason.gboardpatches.extension.flowmode.GboardFlowModeSettings;
 import dev.jason.gboardpatches.extension.settings.GboardPatchesSettings;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Selected-only flag and keypress-haptics runtime callbacks. Fail-safe on every error. */
 @SuppressWarnings("unused")
@@ -34,6 +36,7 @@ public final class GboardKeypressHapticsRuntime {
     }
 
     private static final Object LOCK = new Object();
+    private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean(false);
     private static volatile ConfigSnapshot cachedSnapshot;
     private static volatile GboardKeypressHapticsEngine cachedEngine;
     private static volatile SharedPreferences observedPreferences;
@@ -82,6 +85,7 @@ public final class GboardKeypressHapticsRuntime {
         try {
             return resolveSnapshot(context).enabled;
         } catch (Throwable unavailable) {
+            logFailureOnce("shouldOverrideSystemKeyboardVibration", unavailable);
             return false;
         }
     }
@@ -115,12 +119,13 @@ public final class GboardKeypressHapticsRuntime {
                         return engine.vibrateWithFlow(
                                 strengthLevel, flowLevel, snapshot.flowHapticsIntensity, nowMs);
                     }
-                } catch (Throwable ignored) {
-                    // Fall back to standard keypress haptics.
+                } catch (Throwable error) {
+                    logFailureOnce("playKeypressHaptic.flow", error);
                 }
             }
             return engine.vibrate(strengthLevel);
         } catch (Throwable unavailable) {
+            logFailureOnce("playKeypressHaptic", unavailable);
             return false;
         }
     }
@@ -139,6 +144,7 @@ public final class GboardKeypressHapticsRuntime {
             }
             return GboardKeypressHapticsEngine.clampLevel(value) + "%";
         } catch (Throwable unavailable) {
+            logFailureOnce("formatStrengthLabel", unavailable);
             return null;
         }
     }
@@ -153,8 +159,18 @@ public final class GboardKeypressHapticsRuntime {
                 ensureListener(preferences);
                 refreshFromPreferences(preferences);
             }
-        } catch (Throwable ignored) {
-            // Keep existing cached snapshot on error.
+        } catch (Throwable error) {
+            logFailureOnce("onSettingsChanged", error);
+        }
+    }
+
+    private static void logFailureOnce(String stage, Throwable error) {
+        if (FAILURE_LOGGED.compareAndSet(false, true)) {
+            try {
+                Log.w(GboardKeypressHapticsEngine.LOG_TAG, "Runtime failure in " + stage, error);
+            } catch (Throwable ignored) {
+                // Logging must never interfere with keypress haptics.
+            }
         }
     }
 
@@ -170,6 +186,7 @@ public final class GboardKeypressHapticsRuntime {
             observedPreferences = null;
             cachedSnapshot = null;
             cachedEngine = null;
+            FAILURE_LOGGED.set(false);
         }
     }
 

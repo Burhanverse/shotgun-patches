@@ -76,6 +76,9 @@ class GboardKeypressHapticsBytecodePatchTest {
         assertTrue(source.contains("KEYPRESS_HAPTICS_RUNTIME_SHOULD_OVERRIDE_SYSTEM_KB_VIBRATION"))
         assertTrue(source.contains("KEYPRESS_HAPTICS_RUNTIME_PLAY_KEYPRESS_HAPTIC"))
         assertTrue(source.contains("KEYPRESS_HAPTICS_RUNTIME_FORMAT_STRENGTH_LABEL"))
+        val systemBlock = source.substringBeforeLast(":gboard_patches_haptics_stock_mode")
+        assertTrue(systemBlock.contains("const/4 v0, 0x1"))
+        assertFalse(systemBlock.contains("const/4 v0, 0x0"))
         assertFalse(source.contains("iput-boolean"))
     }
 

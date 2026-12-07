@@ -36,6 +36,7 @@ internal val gboardKeypressHapticsBytecodePatch = bytecodePatch(
         if (systemModeMethod?.implementation != null &&
             systemModeMethod.instructions.none { it.isMethodReference(overrideCall) }
         ) {
+            // 1 = Gboard-managed vibration mode; 2 = system ON, 3 = system OFF.
             systemModeMethod.addInstructions(
                 0,
                 """
@@ -45,7 +46,7 @@ internal val gboardKeypressHapticsBytecodePatch = bytecodePatch(
                 )}
                 move-result v0
                 if-eqz v0, :gboard_patches_haptics_stock_mode
-                const/4 v0, 0x0
+                const/4 v0, 0x1
                 return v0
                 :gboard_patches_haptics_stock_mode
                 nop

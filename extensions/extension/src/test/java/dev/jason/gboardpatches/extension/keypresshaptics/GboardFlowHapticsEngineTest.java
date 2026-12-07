@@ -283,6 +283,28 @@ public final class GboardFlowHapticsEngineTest {
         assertSame(table.buckets[9].vibrationEffect, vibrator.playedEffects.get(2));
     }
 
+    @Test
+    public void everyBucketAndBackendBuildsNonNullEffectAndSingleKeypressVibrateOnce() {
+        GboardKeypressHapticsSupport.Capabilities fullCaps =
+                new GboardKeypressHapticsSupport.Capabilities(true, true, true, true, true, true);
+        for (GboardKeypressHapticsBackend backend : GboardKeypressHapticsBackend.values()) {
+            GboardKeypressHapticsEngine.FlowTable table =
+                    GboardKeypressHapticsEngine.buildFlowTable(backend, fullCaps, 35, 50, 100);
+            for (int b = 0; b < GboardFlowHapticsConstants.BUCKET_COUNT; b++) {
+                assertNotNull("Non-null effect for backend=" + backend + " bucket=" + b,
+                        table.buckets[b].vibrationEffect);
+            }
+            assertNotNull("Non-null peakRush for backend=" + backend,
+                    table.peakRush.vibrationEffect);
+        }
+
+        FakeVibrator vibrator = new FakeVibrator(true, true, true);
+        GboardKeypressHapticsEngine engine = GboardKeypressHapticsEngine.create(vibrator, 35);
+        assertEquals(0L, engine.currentDutyMs(10_000L));
+        assertTrue(engine.vibrate(50));
+        assertEquals(1, vibrator.vibrateCalls);
+    }
+
     private static final class FakeVibrator implements GboardKeypressHapticsEngine.VibratorPort {
         private final boolean hasVibrator;
         private final boolean hasAmplitudeControl;
