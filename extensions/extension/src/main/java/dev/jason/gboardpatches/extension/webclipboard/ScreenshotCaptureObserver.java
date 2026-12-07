@@ -188,6 +188,10 @@ public final class ScreenshotCaptureObserver extends ContentObserver {
 
                     Uri contentUri = ContentUris.withAppendedId(
                             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, imageId);
+                    if (WebClipboardImageEchoGuard.getInstance().isSelfWrittenUri(contentUri.toString())) {
+                        lastHandledImageId = Math.max(lastHandledImageId, imageId);
+                        continue;
+                    }
 
                     byte[] imageBytes = readImageBytes(resolver, contentUri, MAX_IMAGE_BYTES);
                     if (imageBytes == null || imageBytes.length == 0) {

@@ -96,7 +96,7 @@ class GboardWebClipboardRuntimePreservationTest {
         // Web Clipboard FGS type intentionally moved dataSync -> connectedDevice (6h dataSync limit);
         // runtime restarts on BOOT_COMPLETED.
         const val RUNTIME_JAVA_SHA256 =
-            "70B46B74117A0899B7296250A3BB5C4C7A0BE4A2E6EAA0C563112B487B697E9F"
+            "C7ABD562298B22FF5F700FD8C0FE38B0B70AAF95AF6A4673CC700D8B2105BF17"
         const val PORTAL_ASSETS_SHA256 =
             "F1F1F7DB52C9841E581E079827FA5E6F838F5BA0EE03128C1CEA2F4C14D523AC"
         const val RESOURCE_SHA256 =

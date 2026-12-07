@@ -437,6 +437,7 @@ public final class ClipboardSyncService extends Service {
             notificationManager.setFileStreamHandler(portal.getFileStreamHandler());
             notificationManager.setFileOfferRegistry(portal.getFileOfferRegistry());
             portal.setContext(this);
+            portal.setImageEchoGuard(WebClipboardImageEchoGuard.getInstance());
             portal.setAskReceiveFilesSupplier(() ->
                     WebClipboardPreferences.isAskReceiveFiles(WebClipboardPreferences.preferences(this)));
             portal.setMaxFileSizeBytesSupplier(() ->
@@ -552,6 +553,15 @@ public final class ClipboardSyncService extends Service {
 
         try {
             serviceScreenshotObserver = ScreenshotCaptureObserver.register(this, (imageBytes, mimeType, uri) -> {
+                if (uri != null && WebClipboardImageEchoGuard.getInstance().isSelfWrittenUri(uri.toString())) {
+                    return;
+                }
+                WebClipboardImageEchoGuard.ImageFingerprint fp =
+                        WebClipboardImageEchoGuard.computeFingerprint(imageBytes);
+                if (WebClipboardImageEchoGuard.getInstance().isRemoteEcho(fp)
+                        || WebClipboardImageEchoGuard.getInstance().isDuplicatePhonePublish(fp)) {
+                    return;
+                }
                 String hash = "img:" + sha256Hex(imageBytes);
                 if (hash.equals(lastPublishedImageHash) || hash.equals(lastAppliedImageHash)) {
                     return;
@@ -627,17 +637,24 @@ public final class ClipboardSyncService extends Service {
             try (FileOutputStream out = new FileOutputStream(cacheFile)) {
                 out.write(imageBytes);
             }
-            String hash = "img:" + sha256Hex(imageBytes);
+            String sha256 = sha256Hex(imageBytes);
+            String hash = "img:" + sha256;
             lastAppliedImageHash = hash;
             lastPublishedImageHash = hash;
-            webClipboardEchoSuppressor.markWebApplied(hash, SystemClock.elapsedRealtime());
+            long nowElapsed = SystemClock.elapsedRealtime();
+            webClipboardEchoSuppressor.markWebApplied(hash, nowElapsed);
+            webImageEchoSuppressor.markWebApplied(sha256, nowElapsed);
+            WebClipboardImageEchoGuard.getInstance().recordRemoteApplied(
+                    WebClipboardImageEchoGuard.computeFingerprint(imageBytes));
+
+            Uri contentUri = Uri.parse("content://" + getPackageName()
+                    + GboardPatchesSettingsProvider.AUTHORITY_SUFFIX + "/"
+                    + GboardPatchesSettingsProvider.PATH_CLIPBOARD_IMAGE);
+            WebClipboardImageEchoGuard.getInstance().recordSelfWrittenUri(contentUri.toString());
 
             saveToMediaStoreScreenshots(imageBytes, mimeType);
 
             if (clipboardManager != null) {
-                Uri contentUri = Uri.parse("content://" + getPackageName()
-                        + GboardPatchesSettingsProvider.AUTHORITY_SUFFIX + "/"
-                        + GboardPatchesSettingsProvider.PATH_CLIPBOARD_IMAGE);
                 String effectiveMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "image/png";
                 ClipData clipData = new ClipData(
                         ClipboardSyncIngressContract.WEB_CLIPBOARD_LABEL,
@@ -681,6 +698,7 @@ public final class ClipboardSyncService extends Service {
 
             Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
             if (uri != null) {
+                WebClipboardImageEchoGuard.getInstance().recordSelfWrittenUri(uri.toString());
                 try (OutputStream out = resolver.openOutputStream(uri)) {
                     if (out != null) {
                         out.write(imageBytes);
@@ -720,12 +738,17 @@ public final class ClipboardSyncService extends Service {
         long clipTimestampMs = nextMonotonicClipTimestampMs(System.currentTimeMillis());
         File targetFile = writeIncomingImageFile(imageBytes, resolvedMime, clipTimestampMs);
         Uri contentUri = buildIncomingImageFileProviderUri(targetFile);
+        WebClipboardImageEchoGuard.getInstance().recordSelfWrittenUri(contentUri.toString());
+        WebClipboardImageEchoGuard.getInstance().recordRemoteApplied(
+                WebClipboardImageEchoGuard.computeFingerprint(imageBytes));
         ClipDescription description = new ClipDescription(
                 ClipboardSyncIngressContract.WEB_CLIPBOARD_LABEL,
                 new String[] { resolvedMime });
         ClipData clipData = new ClipData(description, new ClipData.Item(contentUri));
         try {
-            webImageEchoSuppressor.markWebApplied(sha256, SystemClock.elapsedRealtime());
+            long nowElapsed = SystemClock.elapsedRealtime();
+            webImageEchoSuppressor.markWebApplied(sha256, nowElapsed);
+            webClipboardEchoSuppressor.markWebApplied("img:" + sha256, nowElapsed);
             clipboardManager.setPrimaryClip(clipData);
         } catch (Throwable throwable) {
             Log.w(TAG, "Failed to apply web clipboard image to phone", throwable);
@@ -871,6 +894,9 @@ public final class ClipboardSyncService extends Service {
             return;
         }
         ClipData primaryClip = currentPrimaryClip(clipboardManager);
+        if (primaryClip == null || isWebClipboardEcho(primaryClip)) {
+            return;
+        }
         Uri imageUri = extractImageClipUri(primaryClip);
         if (imageUri != null) {
             String mimeType = resolveImageClipMimeType(primaryClip, imageUri);
@@ -905,6 +931,9 @@ public final class ClipboardSyncService extends Service {
             if (portal == null || imageUri == null) {
                 return;
             }
+            if (WebClipboardImageEchoGuard.getInstance().isSelfWrittenUri(imageUri.toString())) {
+                return;
+            }
             byte[] bytes = readUriBytesBounded(imageUri, WebClipboardMediaStore.MAX_IMAGE_BYTES);
             if (bytes == null || bytes.length == 0) {
                 return;
@@ -914,17 +943,24 @@ public final class ClipboardSyncService extends Service {
                 return;
             }
             String sha256 = WebClipboardMediaStore.sha256Hex(bytes);
+            String prefixedHash = "img:" + sha256;
             long now = SystemClock.elapsedRealtime();
-            if (webImageEchoSuppressor.shouldSuppressClipboardEvent(sha256, now)) {
+            WebClipboardImageEchoGuard.ImageFingerprint fp =
+                    WebClipboardImageEchoGuard.computeFingerprint(bytes);
+            if (webImageEchoSuppressor.shouldSuppressClipboardEvent(sha256, now)
+                    || webClipboardEchoSuppressor.shouldSuppressClipboardEvent(prefixedHash, now)
+                    || WebClipboardImageEchoGuard.getInstance().isRemoteEcho(fp)) {
                 Log.i(TAG, LOG_PREFIX + " service clipboard listener suppressed web image echo"
                         + " bytes=" + bytes.length);
                 return;
             }
-            if (sha256.equals(lastPublishedImageHash)
-                    && now - lastPublishedImageAtElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
+            if (WebClipboardImageEchoGuard.getInstance().isDuplicatePhonePublish(fp)
+                    || ((sha256.equals(lastPublishedImageHash)
+                            || prefixedHash.equals(lastPublishedImageHash))
+                        && now - lastPublishedImageAtElapsedMs <= DUPLICATE_SUPPRESSION_WINDOW_MS)) {
                 return;
             }
-            lastPublishedImageHash = sha256;
+            lastPublishedImageHash = prefixedHash;
             lastPublishedImageAtElapsedMs = now;
             String fileName = imageUri.getLastPathSegment();
             if (portal.publishPhoneClipboardImage(bytes, resolvedMime, fileName)) {
@@ -1058,6 +1094,7 @@ public final class ClipboardSyncService extends Service {
         }
         lastPublishedText = text;
         lastPublishedAtElapsedMs = now;
+        WebClipboardImageEchoGuard.getInstance().clearLastPublishedPhone();
         Log.i(TAG, LOG_PREFIX + " service publishing phone clipboard"
                 + " len=" + text.length()
                 + ", portal=" + describePortal(portal));

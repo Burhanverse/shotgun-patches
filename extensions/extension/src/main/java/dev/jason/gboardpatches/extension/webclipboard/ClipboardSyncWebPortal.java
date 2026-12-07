@@ -85,6 +85,8 @@ public final class ClipboardSyncWebPortal {
             new WebClipboardEchoSuppressor(WEB_ECHO_SUPPRESSION_WINDOW_MS);
     private final WebClipboardEchoSuppressor webImageEchoSuppressor =
             new WebClipboardEchoSuppressor(WEB_ECHO_SUPPRESSION_WINDOW_MS);
+    private volatile WebClipboardImageEchoGuard imageEchoGuard =
+            new WebClipboardImageEchoGuard();
     private final FileStreamHandler fileStreamHandler = new FileStreamHandler();
     private final PairingRateLimiter pairingRateLimiter = new PairingRateLimiter();
     private FileUploadHandler fileUploadHandler = new FileUploadHandler(null, null);
@@ -381,6 +383,12 @@ public final class ClipboardSyncWebPortal {
         this.notificationsEnabledSupplier = supplier;
     }
 
+    void setImageEchoGuard(WebClipboardImageEchoGuard guard) {
+        if (guard != null) {
+            this.imageEchoGuard = guard;
+        }
+    }
+
     public boolean areNotificationsEnabled() {
         if (notificationsEnabledSupplier != null) {
             return notificationsEnabledSupplier.getAsBoolean();
@@ -491,6 +499,7 @@ public final class ClipboardSyncWebPortal {
         latestPhoneImage = null;
         latestPhoneImageAtMs = 0L;
         latestPhoneImageSha256 = "";
+        imageEchoGuard.clearLastPublishedPhone();
         String clipId = "phone-" + nowMs + "-" + Long.toHexString(System.nanoTime());
         broadcastClipboardEvent(text, latestPhoneClipboardAtMs, "phone", "Phone", null, clipId);
     }
@@ -501,14 +510,22 @@ public final class ClipboardSyncWebPortal {
         }
         long nowMs = System.currentTimeMillis();
         String hash = "img:" + sha256Hex(imageBytes);
-        if (webEchoSuppressor.shouldSuppressClipboardEvent(hash, nowMs)) {
+        WebClipboardImageEchoGuard.ImageFingerprint fp =
+                WebClipboardImageEchoGuard.computeFingerprint(imageBytes);
+        if (webEchoSuppressor.shouldSuppressClipboardEvent(hash, nowMs)
+                || imageEchoGuard.isRemoteEcho(fp)) {
             logInfo(LOG_PREFIX + " portal publish suppressed web image echo bytes=" + imageBytes.length);
             return;
         }
-        if (latestPhoneClipboardImage != null
-                && hash.equals("img:" + sha256Hex(latestPhoneClipboardImage))
-                && nowMs - latestPhoneClipboardAtMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
+        if (imageEchoGuard.isDuplicatePhonePublish(fp)
+                || (latestPhoneClipboardImage != null
+                        && hash.equals("img:" + sha256Hex(latestPhoneClipboardImage))
+                        && nowMs - latestPhoneClipboardAtMs <= DUPLICATE_SUPPRESSION_WINDOW_MS)) {
             logInfo(LOG_PREFIX + " portal publish suppressed duplicate image bytes=" + imageBytes.length);
+            return;
+        }
+        if (!imageEchoGuard.tryBeginOutgoingPublish(fp, nowMs)) {
+            logInfo(LOG_PREFIX + " portal publish blocked by image loop breaker bytes=" + imageBytes.length);
             return;
         }
         String effectiveMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "image/png";
@@ -544,15 +561,25 @@ public final class ClipboardSyncWebPortal {
         }
         long nowMs = System.currentTimeMillis();
         String sha256 = WebClipboardMediaStore.sha256Hex(imageBytes);
-        if (webImageEchoSuppressor.shouldSuppressClipboardEvent(sha256, nowMs)) {
+        WebClipboardImageEchoGuard.ImageFingerprint fp =
+                WebClipboardImageEchoGuard.computeFingerprint(imageBytes);
+        if (webImageEchoSuppressor.shouldSuppressClipboardEvent(sha256, nowMs)
+                || webEchoSuppressor.shouldSuppressClipboardEvent("img:" + sha256, nowMs)
+                || imageEchoGuard.isRemoteEcho(fp)) {
             logInfo(LOG_PREFIX + " portal image publish suppressed web echo"
                     + " bytes=" + imageBytes.length);
             return true;
         }
-        if ("image".equals(latestPhoneKind)
-                && sha256.equals(latestPhoneImageSha256)
-                && nowMs - latestPhoneImageAtMs <= DUPLICATE_SUPPRESSION_WINDOW_MS) {
+        if (imageEchoGuard.isDuplicatePhonePublish(fp)
+                || ("image".equals(latestPhoneKind)
+                        && sha256.equals(latestPhoneImageSha256)
+                        && nowMs - latestPhoneImageAtMs <= DUPLICATE_SUPPRESSION_WINDOW_MS)) {
             logInfo(LOG_PREFIX + " portal image publish suppressed duplicate"
+                    + " bytes=" + imageBytes.length);
+            return true;
+        }
+        if (!imageEchoGuard.tryBeginOutgoingPublish(fp, nowMs)) {
+            logInfo(LOG_PREFIX + " portal image publish blocked by loop breaker"
                     + " bytes=" + imageBytes.length);
             return true;
         }
@@ -601,8 +628,11 @@ public final class ClipboardSyncWebPortal {
         latestWebClipboardType = "image";
         latestWebClipboardText = "";
         latestWebClipboardAtMs = System.currentTimeMillis();
-        String hash = "img:" + sha256Hex(imageBytes);
+        String sha256 = sha256Hex(imageBytes);
+        String hash = "img:" + sha256;
         webEchoSuppressor.markWebApplied(hash, latestWebClipboardAtMs);
+        webImageEchoSuppressor.markWebApplied(sha256, latestWebClipboardAtMs);
+        imageEchoGuard.recordRemoteApplied(imageBytes);
         broadcastImageClipboardEvent(imageBytes, latestWebClipboardImageMime, null, latestWebClipboardAtMs, "web", senderLabel, clientId, clipId);
         return latestWebClipboardAtMs;
     }
@@ -1663,6 +1693,11 @@ public final class ClipboardSyncWebPortal {
             if (mimeType == null || mimeType.isEmpty()) {
                 mimeType = extractMimeTypeFromDataUrl(data, "image/png");
             }
+            long nowMs = System.currentTimeMillis();
+            String sha256 = sha256Hex(imageBytes);
+            webEchoSuppressor.markWebApplied("img:" + sha256, nowMs);
+            webImageEchoSuppressor.markWebApplied(sha256, nowMs);
+            imageEchoGuard.recordRemoteApplied(imageBytes);
             try {
                 bridge.applyDesktopImage(imageBytes, mimeType);
             } catch (Throwable throwable) {
@@ -1744,6 +1779,8 @@ public final class ClipboardSyncWebPortal {
         }
         long appliedAtMs = System.currentTimeMillis();
         webImageEchoSuppressor.markWebApplied(entry.sha256, appliedAtMs);
+        webEchoSuppressor.markWebApplied("img:" + entry.sha256, appliedAtMs);
+        imageEchoGuard.recordRemoteApplied(rawBody);
         try {
             bridge.applyDesktopClipboardImage(rawBody, entry.mimeType, entry.fileName);
         } catch (Throwable throwable) {

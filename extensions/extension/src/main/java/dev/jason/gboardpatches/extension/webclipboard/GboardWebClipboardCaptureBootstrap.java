@@ -11,6 +11,8 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.util.Log;
 
+import dev.jason.gboardpatches.extension.settings.GboardPatchesSettingsProvider;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -70,7 +72,9 @@ public final class GboardWebClipboardCaptureBootstrap {
             }
             String uriString = values.getAsString("uri");
             if (uriString == null || uriString.isBlank()
-                    || uriString.contains(SELF_INCOMING_URI_SEGMENT)) {
+                    || uriString.contains(SELF_INCOMING_URI_SEGMENT)
+                    || uriString.contains("/" + GboardPatchesSettingsProvider.PATH_CLIPBOARD_IMAGE)
+                    || WebClipboardImageEchoGuard.getInstance().isSelfWrittenUri(uriString)) {
                 return;
             }
             String text = values.getAsString("text");
@@ -162,6 +166,12 @@ public final class GboardWebClipboardCaptureBootstrap {
             return;
         }
         String effectiveMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "image/png";
+        WebClipboardImageEchoGuard.ImageFingerprint fp =
+                WebClipboardImageEchoGuard.computeFingerprint(imageBytes);
+        if (WebClipboardImageEchoGuard.getInstance().isRemoteEcho(fp)
+                || WebClipboardImageEchoGuard.getInstance().isDuplicatePhonePublish(fp)) {
+            return;
+        }
         String hash = "img:" + WebClipboardMediaStore.sha256Hex(imageBytes);
         long now = SystemClock.elapsedRealtime();
         if (hash.equals(lastDispatchedHash)
@@ -270,6 +280,9 @@ public final class GboardWebClipboardCaptureBootstrap {
         if (context == null || uri == null || config == null) {
             return;
         }
+        if (WebClipboardImageEchoGuard.getInstance().isSelfWrittenUri(uri.toString())) {
+            return;
+        }
         byte[] imageBytes = readUriBytesBounded(
                 context,
                 uri,
@@ -279,6 +292,12 @@ public final class GboardWebClipboardCaptureBootstrap {
         }
         String resolvedMime = WebClipboardMediaStore.detectMimeType(imageBytes, declaredMime);
         if (resolvedMime == null) {
+            return;
+        }
+        WebClipboardImageEchoGuard.ImageFingerprint fp =
+                WebClipboardImageEchoGuard.computeFingerprint(imageBytes);
+        if (WebClipboardImageEchoGuard.getInstance().isRemoteEcho(fp)
+                || WebClipboardImageEchoGuard.getInstance().isDuplicatePhonePublish(fp)) {
             return;
         }
         String hash = WebClipboardMediaStore.sha256Hex(imageBytes);
