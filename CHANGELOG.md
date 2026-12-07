@@ -1,3 +1,20 @@
+## [5.0.0-dev.1](https://github.com/Burhanverse/shotgun-patches/compare/v4.2.0-dev.2...v5.0.0-dev.1) (2026-12-07)
+
+> [!WARNING]
+> **Alpha Test Build**: This is an experimental alpha pre-release (`5.0.0-dev.1`) introducing a device-independent Android 14+ keypress haptics strength engine and Flow Mode haptics. It may contain bugs or breaking changes.
+>
+> **Alpha 測試版本警告**: 此版本為實驗性測試預覽版（v5.0.0-dev.1），新增跨裝置獨立的 Android 14+ 按鍵震動強度引擎與心流模式觸覺連動。可能包含不穩定因素或潛在問題，歡迎測試並回報回饋！
+
+### ✨ New Features & Improvements
+
+* **Android 14+ Keypress Haptics Engine:** capability-routed strength engine (`AUTO`, `ONESHOT`, `PRIMITIVE`, `PREDEFINED`) driving Gboard's strength slider (`0..100`) on API 34+, with cached `VibrationEffect` dispatch, capability summary, backend selector, and **Test haptics** preview.
+* **Flow Mode Haptics:** ties keypress strength and cadence (10 pre-built buckets, shrinking echoes, once-per-entry peak rush, 70 ms rate cap, 60 s duty budget) to the Hyperspeed Typing Animation with a one-tap enable action and live intensity preview.
+
+### ✨ 新功能與改善
+
+* **Android 14+ 按鍵震動引擎:** 依裝置能力自動路由（`AUTO`、`ONESHOT`、`PRIMITIVE`、`PREDEFINED`），在 API 34+ 讓 Gboard 震動強度滑桿（`0..100`）真實生效，並提供能力摘要、後端選擇與 **測試觸覺回饋**。
+* **心流模式觸覺連動:** 隨超高速打字動畫同步增強震動強度與節奏（10 段預建效果、回音遞減、峰值脈衝、70 ms 速率限制與 60 秒負載預算），並提供一鍵同時開啟與即時強度預覽。
+
 ## [4.2.0-dev.2](https://github.com/Burhanverse/shotgun-patches/compare/v4.2.0-dev.1...v4.2.0-dev.2) (2026-12-07)
 
 > [!WARNING]
