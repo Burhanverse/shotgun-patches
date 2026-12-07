@@ -1,3 +1,18 @@
+## [4.2.0-dev.2](https://github.com/Burhanverse/shotgun-patches/compare/v4.2.0-dev.1...v4.2.0-dev.2) (2026-12-07)
+
+> [!WARNING]
+> **Alpha Test Build**: This is an experimental alpha pre-release (`4.2.0-dev.2`) fixing the Web Clipboard image echo loop regression on Gboard `18.8.3`. It may contain bugs or breaking changes.
+>
+> **Alpha 測試版本警告**: 此版本為實驗性測試預覽版（v4.2.0-dev.2），修正 Gboard `18.8.3` 網頁剪貼簿圖片回音無限循環問題。可能包含不穩定因素或潛在問題，歡迎測試並回報回饋！
+
+### 🐛 Bug Fixes & Improvements
+
+* **Web Clipboard Image Echo Guard:** unified `WebClipboardImageEchoGuard` across `ClipboardSyncWebPortal`, `ClipboardSyncService`, `GboardWebClipboardCaptureBootstrap`, and `ScreenshotCaptureObserver` using a re-encode-tolerant 16x16 pixel fingerprint, self-written URI tracking, and a 3-in-60s loop-breaker safety net.
+
+### 🐛 錯誤修復與改善
+
+* **網頁剪貼簿圖片回音防護:** 透過 `WebClipboardImageEchoGuard` 統一整合 `ClipboardSyncWebPortal`、`ClipboardSyncService`、`GboardWebClipboardCaptureBootstrap` 與 `ScreenshotCaptureObserver` 的回音過濾，採用可容忍重新編碼的 16x16 像素指紋、自我寫入 URI 追蹤，以及 60 秒內最多 3 次的循環熔斷機制。
+
 ## [4.2.0-dev.1](https://github.com/Burhanverse/shotgun-patches/compare/v4.1.0-dev.2...v4.2.0-dev.1) (2026-12-06)
 
 > [!WARNING]
