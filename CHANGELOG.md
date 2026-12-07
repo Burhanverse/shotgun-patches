@@ -1,3 +1,20 @@
+## [5.0.0-dev.2](https://github.com/Burhanverse/shotgun-patches/compare/v5.0.0-dev.1...v5.0.0-dev.2) (2026-12-07)
+
+> [!WARNING]
+> **Alpha Test Build**: This is an experimental alpha pre-release (`5.0.0-dev.2`) fixing silent keypress haptics and Gboard preference crash on Android 14+. It may contain bugs or breaking changes.
+>
+> **Alpha 測試版本警告**: 此版本為實驗性測試預覽版（v5.0.0-dev.2），修正 Android 14+ 按鍵震動無反應與 Gboard 震動設定崩潰問題。可能包含不穩定因素或潛在問題，歡迎測試並回報回饋！
+
+### 🐛 Bug Fixes & Improvements
+
+* **Keypress Haptics Mode Routing:** fixed `Lpxn;->c(Context)I` override returning `0` instead of `1` (Gboard-managed toggle/slider mode), restoring keypress + Flow Mode haptics and fixing the `GearPreference` null-Intent crash.
+* **Observability:** added once-per-session `Log.w("GboardKeypressHaptics", ...)` logging for caught runtime/vibrator exceptions while preserving fail-safe stock fallback.
+
+### 🐛 錯誤修復與改善
+
+* **按鍵震動模式路由修正:** 修正 `Lpxn;->c(Context)I` 覆寫回傳 `0` 而非 `1`（Gboard 自管開關與滑桿模式）的問題，恢復按鍵與心流模式震動並修復 `GearPreference` 空 Intent 閃退。
+* **可觀測性強化:** 補上每次工作階段首次例外記錄 `Log.w("GboardKeypressHaptics", ...)`，同時維持安全回退原生行為。
+
 ## [5.0.0-dev.1](https://github.com/Burhanverse/shotgun-patches/compare/v4.2.0-dev.2...v5.0.0-dev.1) (2026-12-07)
 
 > [!WARNING]
