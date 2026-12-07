@@ -145,6 +145,12 @@
     "keyboard_definition_type": "type",
     "keyboard_extension_manager": "method",
     "keyboard_provider_request": "method",
+    "keypress_haptics_controller_context": "field",
+    "keypress_haptics_controller_oem_disabled": "field",
+    "keypress_haptics_format_strength_label": "method",
+    "keypress_haptics_play_strength": "method",
+    "keypress_haptics_reload_preferences": "method",
+    "keypress_haptics_system_kb_vibration_mode": "method",
     "language_models_baked_getter": "method",
     "language_models_decoder_add_engine": "method",
     "language_models_decoder_dump": "method",
@@ -1576,6 +1582,7 @@
       ],
       "migration_scope": "version-sensitive",
       "consumer_files": [
+        "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/keypresshaptics/GboardKeypressHapticsBytecodePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/keypresshaptics/GboardKeypressHapticsFeatureMarkerPatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/keypresshaptics/GboardKeypressHapticsFlagValuePatch.kt",
         "patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt",
@@ -1593,6 +1600,25 @@
           ],
           "runtime_calls": [
             "KEYPRESS_HAPTICS_RUNTIME_APPLY_FLAG_VALUE"
+          ]
+        },
+        {
+          "contribution_id": "keypress_haptics.engine",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 1410,
+          "required_bindings": [
+            "keypress_haptics_controller_context",
+            "keypress_haptics_controller_oem_disabled",
+            "keypress_haptics_format_strength_label",
+            "keypress_haptics_play_strength",
+            "keypress_haptics_reload_preferences",
+            "keypress_haptics_system_kb_vibration_mode"
+          ],
+          "runtime_calls": [
+            "KEYPRESS_HAPTICS_RUNTIME_FORMAT_STRENGTH_LABEL",
+            "KEYPRESS_HAPTICS_RUNTIME_PLAY_KEYPRESS_HAPTIC",
+            "KEYPRESS_HAPTICS_RUNTIME_SHOULD_OVERRIDE_SYSTEM_KB_VIBRATION"
           ]
         }
       ]

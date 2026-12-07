@@ -49,6 +49,7 @@ public final class GboardKeypressHapticsSettingsFeatureTest {
                 });
         feature = new GboardKeypressHapticsSettingsFeature(context);
         Store.enabled = false;
+        Store.backend = GboardKeypressHapticsBackend.AUTO;
         Store.failRead = false;
         Store.failWrite = false;
         GboardRestartPendingChanges.onTargetRestarted();
@@ -104,9 +105,23 @@ public final class GboardKeypressHapticsSettingsFeatureTest {
         assertTrue(feature.buildScreen(null).getSections().isEmpty());
     }
 
+    @Test public void screenIncludesCapabilitySummaryBackendSelectorAndTestAction() {
+        var screen = feature.buildScreen(host);
+        assertEquals(1, screen.getSections().size());
+        var items = screen.getSections().get(0).getItems();
+        assertEquals(3, items.size());
+        assertTrue(items.get(0) instanceof GboardPatchesSettingsContract.ToggleRow);
+        assertTrue(items.get(1) instanceof GboardPatchesSettingsContract.SelectorRow);
+        assertTrue(items.get(2) instanceof GboardPatchesSettingsContract.CommandRow);
+        var toggle = (GboardPatchesSettingsContract.ToggleRow) items.get(0);
+        assertNotNull(toggle.getSummary());
+        assertTrue(toggle.getSummary().toString().contains("\n"));
+    }
+
     @Implements(value = GboardPatchesSettings.class, isInAndroidSdk = false)
     public static class Store {
         static boolean enabled, failRead, failWrite;
+        static GboardKeypressHapticsBackend backend = GboardKeypressHapticsBackend.AUTO;
         @Implementation public static Boolean readKeypressHapticsEnabled(Context context) {
             if (failRead) throw new IllegalStateException("settings unavailable");
             return enabled;
@@ -114,6 +129,14 @@ public final class GboardKeypressHapticsSettingsFeatureTest {
         @Implementation public static boolean writeKeypressHapticsEnabled(Context context, boolean value) {
             if (failWrite) return false;
             enabled = value;
+            return true;
+        }
+        @Implementation public static GboardKeypressHapticsBackend readKeypressHapticsBackend(Context context) {
+            return backend;
+        }
+        @Implementation public static boolean writeKeypressHapticsBackend(
+                Context context, GboardKeypressHapticsBackend value) {
+            backend = value;
             return true;
         }
     }

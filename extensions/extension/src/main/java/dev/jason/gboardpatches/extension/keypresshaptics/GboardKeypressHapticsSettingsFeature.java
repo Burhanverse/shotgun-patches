@@ -1,7 +1,9 @@
 package dev.jason.gboardpatches.extension.keypresshaptics;
 
 import android.content.Context;
+import android.os.Build;
 import android.util.Log;
+import java.util.Arrays;
 import java.util.Collections;
 
 import dev.jason.gboardpatches.extension.R;
@@ -48,27 +50,104 @@ public final class GboardKeypressHapticsSettingsFeature
             Context context = host == null ? null : host.getContext();
             if (context == null) return unavailableScreen();
             Boolean setting = GboardPatchesSettings.readKeypressHapticsEnabled(context);
-            Boolean supported = GboardKeypressHapticsSupport.read(context);
-            String support = text(context, supported == null
-                    ? R.string.gboard_patches_keypress_haptics_support_unknown
-                    : supported ? R.string.gboard_patches_keypress_haptics_supported
-                                : R.string.gboard_patches_keypress_haptics_unsupported);
+            GboardKeypressHapticsBackend configuredBackend =
+                    GboardPatchesSettings.readKeypressHapticsBackend(context);
+            GboardKeypressHapticsSupport.Capabilities capabilities =
+                    GboardKeypressHapticsSupport.probe(context);
+            GboardKeypressHapticsBackend resolvedBackend = GboardKeypressHapticsEngine.resolveBackend(
+                    configuredBackend, capabilities, Build.VERSION.SDK_INT);
+
+            String yes = text(context, R.string.gboard_patches_keypress_haptics_yes);
+            String no = text(context, R.string.gboard_patches_keypress_haptics_no);
+            String capabilitySummary = String.format(
+                    java.util.Locale.getDefault(),
+                    text(context, R.string.gboard_patches_keypress_haptics_capability_summary),
+                    capabilities.hasAmplitudeControl ? yes : no,
+                    capabilities.supportsPrimitiveClick ? yes : no,
+                    backendLabel(context, resolvedBackend));
+            String overrideNote = text(context,
+                    R.string.gboard_patches_keypress_haptics_system_override_note);
+            String toggleSummary = capabilitySummary + "\n" + overrideNote;
+
+            GboardPatchesSettingsContract.ToggleRow toggleRow =
+                    new GboardPatchesSettingsContract.ToggleRow(
+                            title, toggleSummary, setting != null, Boolean.TRUE.equals(setting),
+                            value -> {
+                                if (!GboardPatchesSettings.writeKeypressHapticsEnabled(context, value)) {
+                                    GboardPatchesSettingsContract.refresh(host);
+                                }
+                            });
+            toggleRow.setRestartRequired(GboardKeypressHapticsSettings.PREF_KEY_ENABLED);
+
+            String backendTitle = text(context,
+                    R.string.gboard_patches_keypress_haptics_backend_title);
+            String backendSummary = text(context,
+                    R.string.gboard_patches_keypress_haptics_backend_summary);
+            String[] backendLabels = new String[] {
+                    text(context, R.string.gboard_patches_keypress_haptics_backend_auto),
+                    text(context, R.string.gboard_patches_keypress_haptics_backend_oneshot),
+                    text(context, R.string.gboard_patches_keypress_haptics_backend_primitive),
+                    text(context, R.string.gboard_patches_keypress_haptics_backend_predefined)
+            };
+            String[] backendValues = new String[] {
+                    GboardKeypressHapticsBackend.AUTO.storageValue(),
+                    GboardKeypressHapticsBackend.ONESHOT.storageValue(),
+                    GboardKeypressHapticsBackend.PRIMITIVE.storageValue(),
+                    GboardKeypressHapticsBackend.PREDEFINED.storageValue()
+            };
+            GboardPatchesSettingsContract.SelectorRow backendRow =
+                    new GboardPatchesSettingsContract.SelectorRow(
+                            backendTitle,
+                            backendSummary,
+                            backendLabel(context, configuredBackend),
+                            setting != null,
+                            () -> GboardPatchesSettingsContract.showChoiceDialog(
+                                    host,
+                                    backendTitle,
+                                    backendLabels,
+                                    backendValues,
+                                    configuredBackend.storageValue(),
+                                    null,
+                                    null,
+                                    selected -> {
+                                        GboardPatchesSettings.writeKeypressHapticsBackend(
+                                                context,
+                                                GboardKeypressHapticsBackend.fromStorage(selected));
+                                        GboardPatchesSettingsContract.refresh(host);
+                                    }));
+
+            GboardPatchesSettingsContract.CommandRow testRow =
+                    new GboardPatchesSettingsContract.CommandRow(
+                            text(context, R.string.gboard_patches_keypress_haptics_test_title),
+                            text(context, R.string.gboard_patches_keypress_haptics_test_summary),
+                            capabilities.hasVibrator,
+                            () -> GboardKeypressHapticsEngine.playSampleSequence(
+                                    context, configuredBackend));
+
             return new GboardPatchesSettingsContract.Screen(title, badge, title, summary,
                     Collections.emptyList(),
                     Collections.singletonList(new GboardPatchesSettingsContract.Section(section,
-                            Collections.singletonList(new GboardPatchesSettingsContract.ToggleRow(
-                                    title, support, setting != null, Boolean.TRUE.equals(setting),
-                                    value -> {
-                                        if (!GboardPatchesSettings.writeKeypressHapticsEnabled(context, value)) {
-                                            GboardPatchesSettingsContract.refresh(host);
-                                        }
-                                    }).setRestartRequired(GboardKeypressHapticsSettings.PREF_KEY_ENABLED)))),
+                            Arrays.asList(toggleRow, backendRow, testRow))),
                     GboardPatchesSettingsContract.RefreshPolicy.none(),
                     GboardPatchesSettingsContract.PanelStyle.FLAT);
         } catch (Throwable unavailable) {
             try { Log.w("GboardPatches", "Failed to render keypress haptics settings", unavailable); }
             catch (Throwable ignored) { /* The unavailable screen remains the fallback. */ }
             return unavailableScreen();
+        }
+    }
+
+    private static String backendLabel(Context context, GboardKeypressHapticsBackend backend) {
+        switch (backend) {
+            case ONESHOT:
+                return text(context, R.string.gboard_patches_keypress_haptics_backend_oneshot);
+            case PRIMITIVE:
+                return text(context, R.string.gboard_patches_keypress_haptics_backend_primitive);
+            case PREDEFINED:
+                return text(context, R.string.gboard_patches_keypress_haptics_backend_predefined);
+            case AUTO:
+            default:
+                return text(context, R.string.gboard_patches_keypress_haptics_backend_auto);
         }
     }
 

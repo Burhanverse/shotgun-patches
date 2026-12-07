@@ -207,6 +207,8 @@ final class GboardSettingsSearchIndexData {
             {21, R.string.gboard_patches_swipe_dismiss_title, R.string.gboard_patches_swipe_dismiss_summary, 1},
             {21, R.string.gboard_patches_swipe_dismiss_enabled_title, R.string.gboard_patches_swipe_dismiss_enabled_summary, 0},
             {22, R.string.gboard_patches_keypress_haptics_title, R.string.gboard_patches_keypress_haptics_entry_summary, 1},
+            {22, R.string.gboard_patches_keypress_haptics_backend_title, R.string.gboard_patches_keypress_haptics_backend_summary, 0},
+            {22, R.string.gboard_patches_keypress_haptics_test_title, R.string.gboard_patches_keypress_haptics_test_summary, 0},
             {23, R.string.gboard_patches_shift_delete_title, R.string.gboard_patches_shift_delete_entry_summary, 1},
             {24, R.string.gboard_patches_group_keyboard_layout_title, R.string.gboard_patches_group_keyboard_layout_summary, 1},
             {25, R.string.gboard_patches_spacebar_logo_title, R.string.gboard_patches_spacebar_logo_summary, 1},

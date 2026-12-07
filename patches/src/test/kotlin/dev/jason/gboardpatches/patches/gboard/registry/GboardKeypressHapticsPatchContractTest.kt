@@ -1,5 +1,6 @@
 package dev.jason.gboardpatches.patches.gboard.registry
 
+import dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsBytecodePatch
 import dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.shared.gboardPatchesSettingsPatch
@@ -11,7 +12,8 @@ class GboardKeypressHapticsPatchContractTest {
         val patch = gboardKeypressHapticsPatch
         assertEquals("Keypress Vibration Intensity Control", patch.name)
         assertEquals(listOf(gboardPatchesSettingsPatch, gboardKeypressHapticsFeatureMarkerPatch,
-            gboardKeypressHapticsFlagValuePatch), patch.dependencies.toList())
+            gboardKeypressHapticsFlagValuePatch, gboardKeypressHapticsBytecodePatch),
+            patch.dependencies.toList())
         assertSame(patch, GboardPublishedPatchCatalog.morpheRegistrations.single {
             it.name == "Keypress Vibration Intensity Control"
         })

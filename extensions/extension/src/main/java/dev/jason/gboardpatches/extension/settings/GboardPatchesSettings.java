@@ -58,9 +58,50 @@ public final class GboardPatchesSettings {
     public static boolean writeKeypressHapticsEnabled(Context context, boolean enabled) {
         try {
             SharedPreferences preferences = preferencesOrNull(context);
-            return preferences != null && preferences.edit().putBoolean(
+            boolean committed = preferences != null && preferences.edit().putBoolean(
                     dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
                             .PREF_KEY_ENABLED, enabled).commit();
+            if (committed) {
+                dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsRuntime
+                        .onSettingsChanged(context);
+            }
+            return committed;
+        } catch (Throwable unavailable) { return false; }
+    }
+
+    public static dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsBackend
+            readKeypressHapticsBackend(Context context) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            return preferences == null
+                    ? dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                            .DEFAULT_BACKEND
+                    : dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                            .readBackend(preferences);
+        } catch (Throwable unavailable) {
+            return dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                    .DEFAULT_BACKEND;
+        }
+    }
+
+    public static boolean writeKeypressHapticsBackend(
+            Context context,
+            dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsBackend backend) {
+        try {
+            SharedPreferences preferences = preferencesOrNull(context);
+            dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsBackend resolved =
+                    backend == null
+                            ? dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                                    .DEFAULT_BACKEND
+                            : backend;
+            boolean committed = preferences != null && preferences.edit().putString(
+                    dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsSettings
+                            .PREF_KEY_BACKEND, resolved.storageValue()).commit();
+            if (committed) {
+                dev.jason.gboardpatches.extension.keypresshaptics.GboardKeypressHapticsRuntime
+                        .onSettingsChanged(context);
+            }
+            return committed;
         } catch (Throwable unavailable) { return false; }
     }
 

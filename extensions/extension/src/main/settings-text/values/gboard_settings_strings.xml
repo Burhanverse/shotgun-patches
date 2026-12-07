@@ -1105,6 +1105,18 @@
     <string name="gboard_patches_keypress_haptics_supported">This device supports click haptics</string>
     <string name="gboard_patches_keypress_haptics_unsupported">This device does not support click haptics; Gboard keeps its original vibration</string>
     <string name="gboard_patches_keypress_haptics_support_unknown">Unable to check device support; Gboard still checks before playing</string>
+    <string name="gboard_patches_keypress_haptics_capability_summary">Amplitude control: %1$s · Primitives: %2$s · Backend: %3$s</string>
+    <string name="gboard_patches_keypress_haptics_yes">Yes</string>
+    <string name="gboard_patches_keypress_haptics_no">No</string>
+    <string name="gboard_patches_keypress_haptics_system_override_note">While enabled on Android 14+, this overrides the system Keyboard vibration setting so Gboard’s strength slider works.</string>
+    <string name="gboard_patches_keypress_haptics_backend_title">Vibration backend</string>
+    <string name="gboard_patches_keypress_haptics_backend_summary">Choose how keypress strength levels are rendered. Switch from Auto if levels feel too similar.</string>
+    <string name="gboard_patches_keypress_haptics_backend_auto">Auto (recommended)</string>
+    <string name="gboard_patches_keypress_haptics_backend_oneshot">Amplitude &amp; duration (One-shot)</string>
+    <string name="gboard_patches_keypress_haptics_backend_primitive">Click primitive</string>
+    <string name="gboard_patches_keypress_haptics_backend_predefined">Predefined tiers</string>
+    <string name="gboard_patches_keypress_haptics_test_title">Test haptics</string>
+    <string name="gboard_patches_keypress_haptics_test_summary" formatted="false">Plays low (10%), medium (50%), and high (100%) samples back-to-back using the selected backend.</string>
     <string name="gboard_patches_spacebar_logo_icon_google_color">Google G (color)</string>
     <string name="gboard_patches_spacebar_logo_icon_image">Custom image</string>
     <string name="gboard_patches_spacebar_image_import">Import image</string>

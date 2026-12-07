@@ -147,9 +147,10 @@ val gboardKeypressHapticsPatch = gboardPublicResourcePatch(
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
-    dependsOn(gboardPatchesSettingsPatch,
+    dependsOn(
+        gboardPatchesSettingsPatch,
         dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFeatureMarkerPatch,
-        dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFlagValuePatch)
+    )
 }
 
 private fun gboardPublicResourcePatch(

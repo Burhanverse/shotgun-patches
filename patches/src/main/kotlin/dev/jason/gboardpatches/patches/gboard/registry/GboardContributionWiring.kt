@@ -37,6 +37,8 @@ import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifi
 import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifiedtoggle.gboardZhuyinTraditionalSimplifiedTogglePopupPatch
 import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifiedtoggle.gboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch
 
+import dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsBytecodePatch
+import dev.jason.gboardpatches.patches.gboard.features.keypresshaptics.gboardKeypressHapticsFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelCachePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelHmmPatch
@@ -51,6 +53,10 @@ internal class GboardContributionWiringUnit(
 
 internal object GboardContributionWiring {
     private val unitsByFeature = mapOf(
+        "keypress_haptics" to listOf(
+            unit("keypress_haptics.flag") { arrayOf(gboardKeypressHapticsFlagValuePatch) },
+            unit("keypress_haptics.engine") { arrayOf(gboardKeypressHapticsBytecodePatch) },
+        ),
         "language_model_versions" to listOf(
             unit("language_model_versions.flag") { arrayOf(gboardLanguageModelFlagValuePatch) },
             unit("language_model_versions.cache") { arrayOf(gboardLanguageModelCachePatch) },

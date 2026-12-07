@@ -1105,6 +1105,18 @@
     <string name="gboard_patches_keypress_haptics_supported">此裝置支援點擊觸覺回饋</string>
     <string name="gboard_patches_keypress_haptics_unsupported">此裝置不支援點擊觸覺回饋，Gboard 將保留原有震動</string>
     <string name="gboard_patches_keypress_haptics_support_unknown">無法確認裝置支援狀態，播放時仍由 Gboard 檢查</string>
+    <string name="gboard_patches_keypress_haptics_capability_summary">振幅控制：%1$s · 基本觸覺：%2$s · 後端：%3$s</string>
+    <string name="gboard_patches_keypress_haptics_yes">支援</string>
+    <string name="gboard_patches_keypress_haptics_no">不支援</string>
+    <string name="gboard_patches_keypress_haptics_system_override_note">在 Android 14 以上啟用時，將覆寫系統的「鍵盤震動」設定，讓 Gboard 的震動強度滑桿生效。</string>
+    <string name="gboard_patches_keypress_haptics_backend_title">震動後端</string>
+    <string name="gboard_patches_keypress_haptics_backend_summary">選擇按鍵震動強度的驅動方式。若各段強度感受相近，請從自動切換為其他後端。</string>
+    <string name="gboard_patches_keypress_haptics_backend_auto">自動（建議）</string>
+    <string name="gboard_patches_keypress_haptics_backend_oneshot">振幅與時長（單次脈衝）</string>
+    <string name="gboard_patches_keypress_haptics_backend_primitive">點擊基本元件</string>
+    <string name="gboard_patches_keypress_haptics_backend_predefined">預設分級效果</string>
+    <string name="gboard_patches_keypress_haptics_test_title">測試觸覺回饋</string>
+    <string name="gboard_patches_keypress_haptics_test_summary" formatted="false">使用目前所選後端依序播放低（10%）、中（50%）、高（100%）三段範例。</string>
     <string name="gboard_patches_spacebar_logo_icon_google_color">Google G (全彩)</string>
     <string name="gboard_patches_spacebar_logo_icon_image">自訂圖片</string>
     <string name="gboard_patches_spacebar_image_import">匯入圖片</string>
